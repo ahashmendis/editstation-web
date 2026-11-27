@@ -3,6 +3,33 @@
 Detailed implementation and verification history, newest first. Read only when you need the
 specifics of an earlier phase; `CURRENT_STATUS.md` is the session starting point.
 
+## 2026-11-21: Editor workspace Phase 2a (client video review foundation)
+
+- **Uncommitted, pending owner review; local only.** Plan: EDITOR_WORKSPACE_ARCHITECTURE sections
+  3, 5, 10, 11 (2a only: no classification, relay to editors, editor UI or replies).
+- Migration `20261121090249_review_2a_sessions_links_comments`: `review_sessions`,
+  `review_links` (SHA-256 token hash only), `review_comments` (immutable original text,
+  `annotation` reserved), `review_access_log` (hourly counters, no PII); RLS on, no grants; guard
+  triggers (version/project consistency, immutability, no deletes); admin functions
+  `admin_create_review_session`, `admin_close_review_session`, `admin_create_review_link` (token
+  returned once), `admin_revoke_review_link`, `admin_list_review_sessions`,
+  `admin_list_review_comments`; token functions `review_get` and `review_add_comment` (one generic
+  ES403 for every invalid token, 30 comments per link per hour, 500 per link; hidden and control
+  characters refused; views counted at most once a minute; link-then-session locking against
+  the close race; no delete or truncate). Details in
+  DATABASE_SCHEMA "Client video review, Phase 2a".
+- App: `src/features/review/` (provider-independent `VideoSource`, Drive and direct adapters,
+  Drive link parsing, timecode module, Zod schemas, `ReviewPlayer` with scrubber, comment markers,
+  composer capturing the current time, load/buffering/unsupported/not-configured states, keyboard
+  controls, timeline markers grouped when closer than 16px, one always-present live region),
+  public route `/review/[token]` (wordmark only, no site links, noindex, per request),
+  admin "Video review" card on `/admin/projects/[id]`. `next.config.ts` adds `/review/:path*` to
+  the always-noindex sources; robots.txt disallows `/review/` when indexing is on; activity labels
+  for `review.*`. `.env.example` documents `NEXT_PUBLIC_DRIVE_API_KEY`.
+- Tests: pgTAP `119_review_2a` (108); Vitest timecode, Drive id parsing (accepted and refused
+  shapes), adapters (no server env in the URL), review schemas, activity labels, robots and
+  routing; e2e `tests/e2e/review.spec.ts`.
+
 ## 2026-11-18: Client area C2a (client starts a new project)
 
 - **Uncommitted, pending owner review; local only.** Spec item "Submit a project" of C2 (messages

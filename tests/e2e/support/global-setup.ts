@@ -16,6 +16,8 @@ const WARM_PATHS = [
   "/client/projects/new",
   "/client/requests",
   "/admin/inquiries",
+  // Phase 2a review page (an unknown token renders the "not available" state).
+  `/review/${"A".repeat(43)}`,
 ];
 
 export default async function globalSetup() {

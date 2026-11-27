@@ -77,6 +77,12 @@ describe("activityLabel", () => {
     expect(activityLabel("project_terms.agreed")).toBe("Terms agreed");
   });
 
+  it("maps Phase 2a review codes", () => {
+    expect(activityLabel("review.session_created")).toBe("Client video review started");
+    expect(activityLabel("review.link_revoked")).toBe("Review link revoked");
+    expect(activityLabel("review.comment_added")).toBe("Reviewer comment added");
+  });
+
   it("maps Phase 12B asset codes", () => {
     expect(activityLabel("asset.reported_inaccessible")).toBe("Asset reported inaccessible");
     expect(activityLabel("asset.editor_can_open")).toBe("Editor can open asset");

@@ -649,6 +649,71 @@ expected_deadline, client_notes, links, privacy_notice_version)`** returns the n
   client X user, client Y user, revoked client user, archived client's user, admin with and
   without MFA).
 
+## Client video review, Phase 2a _(2026-11-21, `20261121090249_review_2a_sessions_links_comments`, uncommitted, pending review)_
+
+Plan: `EDITOR_WORKSPACE_ARCHITECTURE.md` sections 3, 5, 10, 11. All four tables: RLS on, **no
+policies and no grants** to `anon` or `authenticated` (not even the admin reads them directly);
+every read and write goes through the functions below.
+
+- **`review_sessions`**: one client review of one **version** (`submission_id`; `project_id` must
+  match the submission, trigger ES409). `status` open | closed (closed is final; `closed_at`,
+  `closed_by`), optional `version_label` (1..120), `instructions` (1..2000), `review_deadline`,
+  `duration_ms` (1..24 h), `fps_num`/`fps_den` (both or neither). Video source:
+  `video_provider` `gdrive` (a Drive file id, `^[A-Za-z0-9_-]{10,200}$`, parsed from an https Drive
+  link by the app) or `direct` (an https URL, max 2048). At most one open session per submission
+  (partial unique index). Version, video and creation time never change (trigger).
+- **`review_links`**: `session_id`, `token_hash` (bytea, 32 bytes, unique: SHA-256 of a 256-bit
+  random token; the token itself is never stored), `expires_at` (default 14 days, admin-set 1..90),
+  `revoked_at`/`revoked_by` (final), `created_by`, `view_count`, `comment_count`, `last_used_at`.
+  Created only for an open session; token, session and expiry never change (trigger).
+- **`review_comments`**: `session_id`, `submission_id` (always the session's version, trigger),
+  `link_id` (the link that wrote it; must belong to the session), `position_ms` (0..24 h), frame
+  rate copied from the session, `body` (1..2000, trimmed; **immutable**), `author_kind` 'client'
+  only, `status` 'awaiting_admin' only (Phase 3 adds moderation), `reviewer_label` (optional
+  display name the reviewer typed, 1..80), `annotation jsonb` (reserved, unused), `created_at`.
+  Only `status` may ever change (trigger); no delete or truncate.
+- **`review_access_log`**: hourly counters per link (`link_id`, `event` view | comment,
+  `bucket_start`, `event_count`). No IP addresses, user agents or other personal data.
+- Sessions, links, comments and the access counters are never deleted or truncated (row and
+  statement triggers `private.review_prevent_delete`, ES409). The access log is not pruned: it
+  holds one small row per link, event and hour and no personal data.
+- Text rules (function ES422 plus table check constraints): `reviewer_label` may not contain
+  control (C0, C1), zero-width (U+200B..U+200F, U+2060..U+2064, U+FEFF) or bidi-override /
+  isolate (U+202A..U+202E, U+2066..U+2069) characters; `body` likewise except newline (CRLF is
+  stored as LF). The app's Zod schema applies the same rules.
+- Concurrency: `review_add_comment` locks the link `FOR UPDATE`, then the session `FOR SHARE`;
+  `admin_close_review_session` locks the session `FOR UPDATE`, so a comment never lands on a
+  session closed concurrently; the comment insert trigger also re-checks that the session is
+  open.
+- **Admin functions** (`private.require_admin()`, MFA): `admin_create_review_session(submission_id,
+video_provider, video_ref, version_label?, instructions?, review_deadline?, duration_ms?, fps_num?,
+fps_den?)` returns the id (archived project, second open session: ES409; bad provider, id, URL,
+  past deadline, half frame rate: ES422); `admin_close_review_session(id)`;
+  `admin_create_review_link(session_id, expires_in_days = 14)` returns `{link_id, token,
+expires_at}`: the **only** place the plain token exists (max 20 active links per session);
+  `admin_revoke_review_link(id)`; `admin_list_review_sessions(project_id)` (every version, links as
+  jsonb with a computed state active | expired | revoked; never the hash);
+  `admin_list_review_comments(project_id)` (original comments with their version number).
+- **Token functions** (any caller; authority is the token): `review_get(token)` returns exactly
+  `{title (the project's title), version_number, version_label, video {provider, ref},
+duration_ms, fps {num, den} | null, review_deadline, instructions, accepting_comments, comments}`,
+  comments being only those written through **this** link (`{id, position_ms, body,
+reviewer_label, created_at}`); it counts a view at most once a minute per link (bumps
+  `view_count`, `last_used_at` and the hourly counter only when `last_used_at` is older than a
+  minute), so repeated reads are otherwise read-only. `review_add_comment(token, position_ms, body,
+reviewer_label?)` checks the session is open and before its deadline (ES409), the body, name and
+  time (within 24 h, and within the duration + 1 s when known; ES422), 30 comments per link per
+  rolling hour and 500 per link in total (ES409, serialised by a `FOR UPDATE` lock on the link).
+  Any unknown, malformed (not 43 base64url characters), expired or revoked token, or a link of an
+  archived project, raises the **same** ES403 message (`private.review_valid_link`).
+- Audit (`activity_logs`, entity `project`): `review.session_created` (session, submission,
+  version, provider, names of the optional fields given), `review.session_closed`,
+  `review.link_created` (link id, expiry days), `review.link_revoked`, `review.comment_added`
+  (actor null; session, submission, link and comment ids). Never text, names, video ids or tokens.
+- **Tests:** pgTAP `119_review_2a` (108 assertions: anon, applicant, editor A, editor B, client
+  user, admin with and without MFA, and token visitors with valid, expired, revoked, wrong,
+  malformed, other-session and archived-project tokens).
+
 ## RLS summary
 
 See SECURITY_AND_PRIVACY.md for the full model and the per-identity access matrix.

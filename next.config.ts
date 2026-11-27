@@ -7,6 +7,9 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
   { key: "X-Content-Type-Options", value: "nosniff" },
+  // Must stay strict-origin-when-cross-origin, also on /review: the Drive API key used by the
+  // review player is referrer-restricted, so Google must receive the site origin (no-referrer
+  // breaks playback), and never the full /review/<token> URL.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
@@ -33,6 +36,8 @@ const PRIVATE_SOURCES = [
   "/sign-up",
   "/forgot-password",
   "/reset-password",
+  // Client review links (/review/<token>): never indexed, whatever SEO_INDEXING says.
+  "/review/:path*",
 ];
 
 const nextConfig: NextConfig = {

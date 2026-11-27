@@ -464,6 +464,59 @@ Audited. The first admin must then enrol TOTP before any admin data becomes visi
   (`supabase/templates/magic_link.html`, `[auth.email.template.magic_link]`) is configured locally
   only; pushing it to hosted needs owner approval.
 
+## Client video review controls (Phase 2a, 2026-11-21, uncommitted, pending review)
+
+- **New principal: the review-link visitor.** No account; their only authority is a review link
+  token. `review_get` and `review_add_comment` authorise by the token alone, whatever role the
+  caller has (an editor or client holding a link gets exactly the same, nothing more). Everything
+  else (`admin_*` review functions) needs an MFA admin. Review tables have RLS on and no grants at
+  all, so no role reads them directly (pgTAP: anon, applicant, editor A, editor B, client user,
+  admin with and without MFA).
+- **Token model.** 32 random bytes from `pgcrypto` (`gen_random_bytes`), base64url (43 characters),
+  generated in the database and returned once by `admin_create_review_link`; the admin page shows
+  the full URL once with a copy button and never again. Only `sha256(token)` is stored (unique
+  column); a request is matched by equality on that hash column, so the token is never compared,
+  stored, logged or put in an audit row (pgTAP checks the audit trail). Default expiry 14 days
+  (admin-set 1..90), revocable at any time (final). Unknown, malformed, expired and revoked tokens,
+  and links of an archived project, all get the **same** ES403 message and the same page, so a
+  visitor cannot tell which case applies. Server code checks the token format before calling the
+  database and never logs it.
+- **What a reviewer sees** (`review_get`, exact key set asserted in pgTAP): the project's title,
+  version number and label, the video provider and id, duration, frame rate, review deadline,
+  admin instructions, whether comments are accepted, and the comments written through **their own
+  link**. Never editor identity, pay, client price, notes, internal statuses, internal ids, the
+  editor's submission link, other versions or other projects. The app parses the result with Zod
+  (unknown keys dropped). The page has no links into the rest of the site, is `noindex` (meta tag,
+  `X-Robots-Tag` for `/review/:path*` always, robots.txt `Disallow: /review/` when indexing is on)
+  and is rendered per request (no caching).
+- **Abuse limits.** 30 comments per link per rolling hour and 500 per link in total (ES409),
+  serialised by a row lock on the link; body 1..2000 characters, display name up to 80, time
+  within 24 hours (and the known duration). There is no per-IP limit: review links are not public
+  and IPs are not stored (decision 4: a Postgres counter, no new service). `review_access_log`
+  keeps hourly view and comment counts per link only (no IPs, agents or other personal data).
+- **Integrity.** A comment always belongs to its session's version and its link's session
+  (triggers); the original text, time and version are immutable; sessions, links, comments and
+  access counters are never deleted or truncated; a comment cannot land on a review closed at the
+  same moment (link-then-session locks plus an insert trigger check); names and comments cannot
+  carry control, zero-width or bidi-override characters (spoofed or hidden text in the admin view);
+  a closed review stays closed; a link's expiry cannot be extended. Comments start
+  `awaiting_admin` and reach no editor in 2a (classification per revision round is Phase 3).
+- **Residual risk (Drive provider, accepted in the 2026-11-21 feasibility result).** The player
+  plays the Drive file through the official Drive API with a **public** browser key
+  (`NEXT_PUBLIC_DRIVE_API_KEY`), so the reviewer's browser sees the Drive file id and the key, and
+  the file must be shared "Anyone with the link". A reviewer can therefore copy and share the raw
+  file URL, and it keeps working after the review link expires or is revoked (until the file is
+  unshared or moved). The review link protects the comment workflow, not the file. Mitigations:
+  share a compressed review copy (never the master), restrict the key to the Drive API and the
+  site's referrers, unshare the review copy when the review ends, rotate the key if abused
+  (RUNBOOKS §10). A private-file server proxy is the later option if this matters. `Referrer-Policy`
+  stays `strict-origin-when-cross-origin`, so Google receives only the site origin (needed for the
+  key's referrer restriction), never the `/review/<token>` path; it must stay that way on
+  `/review` (`no-referrer` would break Drive playback; a full referrer would leak the token).
+- **The `direct` provider is for trusted hosts and tests only.** The reviewer's browser fetches
+  the video straight from that host, which therefore learns the reviewer's IP address and the
+  site origin (Referer). Use it only with hosts the studio controls or trusts.
+
 ## Access matrix (target; each cell becomes pgTAP tests)
 
 | Data                               | Anonymous              | Applicant (own)                                                     | Active editor                                                                                                                                                | Admin                                |

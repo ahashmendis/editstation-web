@@ -1,0 +1,165 @@
+"use server";
+
+import { refresh, revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+
+import { userMessageFromDbError } from "@/features/applications/db-errors";
+import { validationError, type FormState } from "@/features/authentication/schemas";
+import { requireAdmin } from "@/lib/auth/access";
+import { siteUrl } from "@/lib/seo/site";
+import { createClient } from "@/lib/supabase/server";
+
+import {
+  closeReviewSessionSchema,
+  createReviewLinkSchema,
+  createReviewSessionSchema,
+  createdLinkSchema,
+  revokeReviewLinkSchema,
+} from "./schemas";
+import { parseVideoInput } from "./video-source";
+
+type Failure = { code: string; message: string };
+
+/** Result of creating a link: the full review URL is returned once and never stored. */
+export type ReviewLinkFormState = FormState & { url?: string; expiresAt?: string };
+
+/**
+ * Origin for shared review links: the configured canonical site (SITE_URL) when set, otherwise
+ * the admin's own request origin (localhost, previews, the Vercel alias before the domain exists).
+ */
+async function reviewOrigin(): Promise<string> {
+  if (process.env.SITE_URL?.trim()) return siteUrl();
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto =
+    h.get("x-forwarded-proto") ??
+    (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+function failed(error: Failure, values?: FormState["values"]): FormState {
+  return { status: "error", message: userMessageFromDbError(error), values };
+}
+
+function done(message: string, projectId: string): FormState {
+  revalidatePath(`/admin/projects/${projectId}`);
+  refresh();
+  return { status: "success", message };
+}
+
+/** Starts a review of one version. The Drive link is parsed here; only the file id is stored. */
+export async function createReviewSessionAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin();
+  const field = (name: string, max: number) => String(formData.get(name) ?? "").slice(0, max);
+  const values = {
+    submissionId: field("submissionId", 64),
+    provider: field("provider", 16),
+    videoLink: field("videoLink", 2100),
+    versionLabel: field("versionLabel", 200),
+    instructions: field("instructions", 2100),
+    reviewDeadlineLocal: field("reviewDeadlineLocal", 40),
+    duration: field("duration", 20),
+    frameRate: field("frameRate", 20),
+  };
+  const parsed = createReviewSessionSchema.safeParse({
+    projectId: formData.get("projectId") ?? "",
+    submissionId: formData.get("submissionId") ?? "",
+    provider: formData.get("provider") ?? "",
+    videoLink: formData.get("videoLink") ?? "",
+    versionLabel: formData.get("versionLabel") ?? "",
+    instructions: formData.get("instructions") ?? "",
+    reviewDeadline: formData.get("reviewDeadline") ?? "",
+    duration: formData.get("duration") ?? "",
+    frameRate: formData.get("frameRate") ?? "",
+  });
+  if (!parsed.success) return validationError(parsed.error, values);
+  const video = parseVideoInput(parsed.data.provider, parsed.data.videoLink);
+  if (!video.ok) {
+    return {
+      status: "error",
+      message: "Please fix the highlighted fields.",
+      fieldErrors: { videoLink: [video.message] },
+      values,
+    };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_create_review_session", {
+    p_submission_id: parsed.data.submissionId,
+    p_video_provider: parsed.data.provider,
+    p_video_ref: video.ref,
+    p_version_label: parsed.data.versionLabel ?? undefined,
+    p_instructions: parsed.data.instructions ?? undefined,
+    p_review_deadline: parsed.data.reviewDeadline ?? undefined,
+    p_duration_ms: parsed.data.duration ?? undefined,
+    p_fps_num: parsed.data.frameRate?.num,
+    p_fps_den: parsed.data.frameRate?.den,
+  });
+  if (error) return failed(error, values);
+  return done("Review started. Create a link to share it.", parsed.data.projectId);
+}
+
+export async function closeReviewSessionAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin();
+  const parsed = closeReviewSessionSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return validationError(parsed.error);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_close_review_session", {
+    p_session_id: parsed.data.sessionId,
+  });
+  if (error) return failed(error);
+  return done(
+    "Review closed. Its links still open the video but take no more comments.",
+    parsed.data.projectId,
+  );
+}
+
+/** Creates a link and returns its full URL once (only the token's hash is stored). */
+export async function createReviewLinkAction(
+  _prev: ReviewLinkFormState,
+  formData: FormData,
+): Promise<ReviewLinkFormState> {
+  await requireAdmin();
+  const values = { expiresInDays: String(formData.get("expiresInDays") ?? "").slice(0, 10) };
+  const parsed = createReviewLinkSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return validationError(parsed.error, values);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_create_review_link", {
+    p_session_id: parsed.data.sessionId,
+    p_expires_in_days: parsed.data.expiresInDays,
+  });
+  if (error) return failed(error, values);
+  const link = createdLinkSchema.safeParse(data);
+  if (!link.success) {
+    return { status: "error", message: "Something went wrong. Please try again.", values };
+  }
+  revalidatePath(`/admin/projects/${parsed.data.projectId}`);
+  refresh();
+  return {
+    status: "success",
+    message: "Link created. Copy it now: it is shown only once.",
+    url: `${await reviewOrigin()}/review/${link.data.token}`,
+    expiresAt: link.data.expires_at,
+  };
+}
+
+export async function revokeReviewLinkAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin();
+  const parsed = revokeReviewLinkSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return validationError(parsed.error);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_revoke_review_link", {
+    p_link_id: parsed.data.linkId,
+  });
+  if (error) return failed(error);
+  return done("Link revoked. It stops working at once.", parsed.data.projectId);
+}

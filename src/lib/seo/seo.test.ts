@@ -26,7 +26,9 @@ describe("indexing switch", () => {
     vi.stubEnv("SEO_INDEXING", "on");
     const rule = [robots().rules].flat()[0];
     expect(rule).toMatchObject({ allow: "/" });
-    expect(rule.disallow).toEqual(expect.arrayContaining(["/admin", "/editor/", "/editor$"]));
+    expect(rule.disallow).toEqual(
+      expect.arrayContaining(["/admin", "/editor/", "/editor$", "/review/"]),
+    );
     // Robots rules match by prefix: no rule may swallow a public path (e.g. "/editor" vs "/editors").
     for (const path of publicPaths()) {
       for (const pattern of [rule.disallow].flat()) {

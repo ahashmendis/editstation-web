@@ -167,3 +167,28 @@ built; attachments are out of scope until file handling is approved.
   data handling are decided.
 - **Phase 1 approved to start** (local build only; commit, push and hosted changes each need the
   owner's explicit approval for this expansion).
+
+## 11. Phase 2 feasibility result and approach (2026-11-21)
+
+Tested on the live site with a restricted Google Cloud API key (Drive API only, referrers
+`www.editstation.work`, `editstation.work`, localhost) and the owner's sample folder (29 videos):
+
+- **Official Drive API plays directly in a `<video>` on our domain** (`/drive/v3/files/<id>?alt=media&key=`),
+  supports range requests, jumps to any time. 1440x1080 at about 8 Mbps (116 MB, 46 s): metadata
+  4.3 s, seek 1.8 s, smooth. 4K master at about 71 Mbps (640 MB, 72 s): metadata 6.5 s, seek 3.4 s, but
+  playback stalled. **Review copies must be compressed (1080p or smaller H.264, "fast start" on);
+  4K masters are not suitable for review.**
+- The unofficial `drive.usercontent.google.com` download address does not work from a page: Google
+  sends `Cross-Origin-Resource-Policy: same-site` and returns 403 to cross-site requests. A server
+  proxy is therefore the fallback, not the first choice.
+- The folder listing (`files.list` with the key) works for "Anyone with the link" folders and returns
+  `videoMediaMetadata` (duration, width, height; no frame rate).
+- **Residual risk:** the player needs the file shared as "Anyone with the link", and the Drive file id
+  and public key are visible in the browser, so a reviewer could share the raw file URL. The review
+  link protects the comment workflow, not the Drive file itself. A private-file proxy route is the
+  later option if that matters.
+- **Key handling:** `NEXT_PUBLIC_DRIVE_API_KEY` is public by design (restricted by referrer and API).
+  Never committed; set in Vercel (Production) and local env by the owner.
+- **Phase 2 build order:** 2a (now): review sessions and versions on top of submissions, hashed
+  revocable client review links with expiry, Drive player adapter, timecoded comments and timeline
+  markers, a basic admin list of comments; classification and relay to editors is Phase 3.

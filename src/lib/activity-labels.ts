@@ -94,6 +94,13 @@ const ACTIVITY_LABEL: Record<string, string> = {
 
   "submission.submitted": "Work submitted",
   "submission.reviewed": "Submission reviewed",
+
+  "review.session_created": "Client video review started",
+  "review.session_closed": "Client video review closed",
+  "review.link_created": "Review link created",
+  "review.link_revoked": "Review link revoked",
+  "review.comment_added": "Reviewer comment added",
+
   "revision_request.created": "Change requested",
   "revision_request.classified": "Change request classified",
   "revision_request.acknowledged": "Change request acknowledged",

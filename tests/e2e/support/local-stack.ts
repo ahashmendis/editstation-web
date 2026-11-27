@@ -475,3 +475,24 @@ export function openProjectAsAdmin(adminId: string, projectId: string) {
     commit;
   `);
 }
+
+/**
+ * Video review e2e: adds version 1 of a submission to a project made by createProjectWithOffer,
+ * written directly (replica mode skips the submission workflow checks, which pgTAP covers) so the
+ * test does not depend on the whole brief, deposit and start-work flow. Returns the submission id.
+ */
+export function createSubmissionDirect(projectId: string): string {
+  const id = randomUUID();
+  sql(`
+    begin;
+    set local session_replication_role = replica;
+    insert into public.submissions (id, assignment_id, project_id, editor_id, version, link,
+      confirmed_deadline, is_late)
+    select ${lit(id)}, a.id, a.project_id, a.editor_id, 1, 'https://drive.example/e2e-review',
+      '2099-12-31', false
+    from public.assignments a where a.project_id = ${lit(projectId)}
+    order by a.created_at desc limit 1;
+    commit;
+  `);
+  return id;
+}

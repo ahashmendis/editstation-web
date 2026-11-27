@@ -17,6 +17,7 @@ describe("shouldEnterArea", () => {
       "/legal/privacy",
       "/sign-in",
       "/admin",
+      "/review/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     ]) {
       expect(shouldEnterArea(path, true)).toBe(false);
     }

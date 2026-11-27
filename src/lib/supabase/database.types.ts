@@ -3000,6 +3000,268 @@ export type Database = {
           },
         ];
       };
+      review_access_log: {
+        Row: {
+          bucket_start: string;
+          created_at: string;
+          event: string;
+          event_count: number;
+          id: number;
+          link_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          bucket_start: string;
+          created_at?: string;
+          event: string;
+          event_count?: number;
+          id?: never;
+          link_id: string;
+        };
+        Update: {
+          bucket_start?: string;
+          created_at?: string;
+          event?: string;
+          event_count?: number;
+          id?: never;
+          link_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "review_access_log_link_id_fkey";
+            columns: ["link_id"];
+            isOneToOne: false;
+            referencedRelation: "review_links";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      review_comments: {
+        Row: {
+          annotation: Json | null;
+          author_kind: string;
+          body: string;
+          created_at: string;
+          fps_den: number | null;
+          fps_num: number | null;
+          id: string;
+          link_id: string | null;
+          position_ms: number;
+          reviewer_label: string | null;
+          session_id: string;
+          status: string;
+          submission_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          annotation?: Json | null;
+          author_kind?: string;
+          body: string;
+          created_at?: string;
+          fps_den?: number | null;
+          fps_num?: number | null;
+          id?: string;
+          link_id?: string | null;
+          position_ms: number;
+          reviewer_label?: string | null;
+          session_id: string;
+          status?: string;
+          submission_id: string;
+        };
+        Update: {
+          annotation?: Json | null;
+          author_kind?: string;
+          body?: string;
+          created_at?: string;
+          fps_den?: number | null;
+          fps_num?: number | null;
+          id?: string;
+          link_id?: string | null;
+          position_ms?: number;
+          reviewer_label?: string | null;
+          session_id?: string;
+          status?: string;
+          submission_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "review_comments_link_id_fkey";
+            columns: ["link_id"];
+            isOneToOne: false;
+            referencedRelation: "review_links";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "review_comments_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "review_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "review_comments_submission_id_fkey";
+            columns: ["submission_id"];
+            isOneToOne: false;
+            referencedRelation: "submissions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      review_links: {
+        Row: {
+          comment_count: number;
+          created_at: string;
+          created_by: string | null;
+          expires_at: string;
+          id: string;
+          last_used_at: string | null;
+          revoked_at: string | null;
+          revoked_by: string | null;
+          session_id: string;
+          token_hash: string;
+          view_count: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          comment_count?: number;
+          created_at?: string;
+          created_by?: string | null;
+          expires_at: string;
+          id?: string;
+          last_used_at?: string | null;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          session_id: string;
+          token_hash: string;
+          view_count?: number;
+        };
+        Update: {
+          comment_count?: number;
+          created_at?: string;
+          created_by?: string | null;
+          expires_at?: string;
+          id?: string;
+          last_used_at?: string | null;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          session_id?: string;
+          token_hash?: string;
+          view_count?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "review_links_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "review_links_revoked_by_fkey";
+            columns: ["revoked_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "review_links_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "review_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      review_sessions: {
+        Row: {
+          closed_at: string | null;
+          closed_by: string | null;
+          created_at: string;
+          created_by: string | null;
+          duration_ms: number | null;
+          fps_den: number | null;
+          fps_num: number | null;
+          id: string;
+          instructions: string | null;
+          project_id: string;
+          review_deadline: string | null;
+          status: string;
+          submission_id: string;
+          updated_at: string;
+          version_label: string | null;
+          video_provider: string;
+          video_ref: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          closed_at?: string | null;
+          closed_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          duration_ms?: number | null;
+          fps_den?: number | null;
+          fps_num?: number | null;
+          id?: string;
+          instructions?: string | null;
+          project_id: string;
+          review_deadline?: string | null;
+          status?: string;
+          submission_id: string;
+          updated_at?: string;
+          version_label?: string | null;
+          video_provider: string;
+          video_ref: string;
+        };
+        Update: {
+          closed_at?: string | null;
+          closed_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          duration_ms?: number | null;
+          fps_den?: number | null;
+          fps_num?: number | null;
+          id?: string;
+          instructions?: string | null;
+          project_id?: string;
+          review_deadline?: string | null;
+          status?: string;
+          submission_id?: string;
+          updated_at?: string;
+          version_label?: string | null;
+          video_provider?: string;
+          video_ref?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "review_sessions_closed_by_fkey";
+            columns: ["closed_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "review_sessions_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "review_sessions_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "review_sessions_submission_id_fkey";
+            columns: ["submission_id"];
+            isOneToOne: false;
+            referencedRelation: "submissions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       revision_requests: {
         Row: {
           acknowledged_at: string | null;
@@ -3356,6 +3618,7 @@ export type Database = {
         Returns: undefined;
       };
       admin_close_opportunity: { Args: { p_opportunity_id: string }; Returns: undefined };
+      admin_close_review_session: { Args: { p_session_id: string }; Returns: undefined };
       admin_complete_project: { Args: { p_project_id: string }; Returns: undefined };
       admin_confirm_access_removal: { Args: { p_grant_id: string }; Returns: undefined };
       admin_confirm_assignment: { Args: { p_assignment_id: string }; Returns: undefined };
@@ -3378,6 +3641,24 @@ export type Database = {
         Returns: number;
       };
       admin_create_project: { Args: { p_input: Json }; Returns: string };
+      admin_create_review_link: {
+        Args: { p_expires_in_days?: number; p_session_id: string };
+        Returns: Json;
+      };
+      admin_create_review_session: {
+        Args: {
+          p_duration_ms?: number;
+          p_fps_den?: number;
+          p_fps_num?: number;
+          p_instructions?: string;
+          p_review_deadline?: string;
+          p_submission_id: string;
+          p_version_label?: string;
+          p_video_provider: string;
+          p_video_ref: string;
+        };
+        Returns: string;
+      };
       admin_create_scope_quote: {
         Args: {
           p_amount: number;
@@ -3430,6 +3711,45 @@ export type Database = {
           proposed_amount: number;
           proposed_currency: string;
           status: Database["public"]["Enums"]["opportunity_interest_status"];
+        }[];
+      };
+      admin_list_review_comments: {
+        Args: { p_project_id: string };
+        Returns: {
+          author_kind: string;
+          body: string;
+          created_at: string;
+          fps_den: number;
+          fps_num: number;
+          id: string;
+          link_id: string;
+          position_ms: number;
+          reviewer_label: string;
+          session_id: string;
+          status: string;
+          submission_id: string;
+          version: number;
+        }[];
+      };
+      admin_list_review_sessions: {
+        Args: { p_project_id: string };
+        Returns: {
+          closed_at: string;
+          comment_count: number;
+          created_at: string;
+          duration_ms: number;
+          fps_den: number;
+          fps_num: number;
+          id: string;
+          instructions: string;
+          links: Json;
+          review_deadline: string;
+          status: string;
+          submission_id: string;
+          version: number;
+          version_label: string;
+          video_provider: string;
+          video_ref: string;
         }[];
       };
       admin_make_offer: {
@@ -3569,6 +3889,7 @@ export type Database = {
         Args: { p_editor_id: string; p_project_id: string };
         Returns: undefined;
       };
+      admin_revoke_review_link: { Args: { p_link_id: string }; Returns: undefined };
       admin_run_timed_rules: { Args: Record<PropertyKey, never>; Returns: number };
       admin_save_assets: { Args: { p_items: Json; p_project_id: string }; Returns: undefined };
       admin_save_brief: { Args: { p_input: Json; p_project_id: string }; Returns: number };
@@ -3875,6 +4196,11 @@ export type Database = {
         Args: { p_request_id: string; p_response: string; p_response_link?: string };
         Returns: undefined;
       };
+      review_add_comment: {
+        Args: { p_body: string; p_position_ms: number; p_reviewer_label?: string; p_token: string };
+        Returns: Json;
+      };
+      review_get: { Args: { p_token: string }; Returns: Json };
       save_editor_profile: {
         Args: {
           p_availability: string;

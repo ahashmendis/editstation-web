@@ -291,3 +291,54 @@ and created_at > now() - interval '2 days';`
 - **Orphan account:** if an invitation fails after the account was created and the automatic
   clean-up also fails, the server log shows "client invite: rollback of the new auth account
   failed" with the user id; delete that user in Supabase Auth (it has no access).
+
+## 10. Client video review (Phase 2a)
+
+### Google Cloud API key (owner, once)
+
+1. Google Cloud Console > create or pick a project > APIs & Services > Library > enable **Google
+   Drive API**.
+2. APIs & Services > Credentials > Create credentials > **API key**. Edit it:
+   - **Application restrictions:** Websites (HTTP referrers): `https://www.editstation.work/*`,
+     `https://editstation.work/*` (add the Vercel URL in use until the domain is live) and, for
+     local development only, `http://localhost:3000/*`.
+   - **API restrictions:** Restrict key > **Google Drive API** only.
+3. Set it as `NEXT_PUBLIC_DRIVE_API_KEY` in Vercel (Production; Preview only if needed) and in your
+   own `.env.local`; redeploy (it is read at build time). It is **public by design**: it reaches
+   every reviewer's browser. Never commit it, never use a key with other APIs or no restrictions.
+   Without it, Drive reviews show "The video is not set up on this site yet".
+
+### Preparing a review copy
+
+- Export a **review copy**, not the master: 1080p or smaller, H.264 (MP4), "fast start" / web
+  optimised (moov atom at the start; e.g. `ffmpeg -i master.mov -c:v libx264 -crf 22 -preset slow
+-vf scale=-2:1080 -c:a aac -b:a 160k -movflags +faststart review.mp4`). 4K masters stall (2026-11-21
+  feasibility test).
+- Upload to Drive, Share > General access > **Anyone with the link** (Viewer). Copy the file link
+  (`drive.google.com/file/d/…/view`). Folder links are refused.
+- On the admin project page > Video review > Start a review: choose the version, paste the link,
+  optionally a label, instructions, deadline, length and frame rate. Then **Create review link**,
+  copy the URL (shown once) and send it to the reviewer. One link per reviewer keeps their comments
+  apart.
+
+### Revoking and closing
+
+- **Revoke a link:** Video review > the link > Revoke link > Confirm. It stops working at once;
+  the reviewer sees the page "This review link is not available" with "It may have expired or
+  been withdrawn. Please ask the studio for a new link." (the same page for expired and unknown
+  links). Create a new link if they still need
+  access.
+- **Close the review:** Close review > Confirm. Links still open the video read-only; no more
+  comments. A closed review cannot be reopened; start a new review of the same version instead.
+- Revoking does **not** protect the Drive file: anyone who copied the raw Drive URL can still
+  download it. When a review ends (or a link was misused), set the Drive file back to Restricted
+  or move it, and upload a new review copy if needed.
+
+### Key rotation (abuse, leak or routine)
+
+1. Create a new key with the same restrictions (above).
+2. Update `NEXT_PUBLIC_DRIVE_API_KEY` in Vercel and redeploy; check a review page plays.
+3. Delete the old key in Google Cloud (Credentials). Players opened before the redeploy stop
+   working until reloaded.
+4. Watch Google Cloud > APIs & Services > Drive API > Metrics for unusual traffic; quota limits
+   can be lowered there.

@@ -192,6 +192,14 @@ needed). Phase 4 design: `docs/superpowers/specs/2026-11-13-phase4-projects-brie
   `20261117194443`) is built and reviewed locally, NOT on hosted yet (apply the migration before pushing
   the code). Messages (C2b), the shared video review (C3) and client emails (C4) are not started.
   The landing page has a For clients section and client sign-in links (local until pushed).
+- Video review Phase 2a (2026-11-21, local only, reviewed, uncommitted pending owner approval): secure
+  hashed revocable review links, `/review/[token]` player with timecoded comments and markers, Google
+  Drive adapter (official API, `NEXT_PUBLIC_DRIVE_API_KEY`), admin 'Video review' card on each
+  project; migration `20261121090249`. Verified locally including a real Drive video through the
+  real page (playback metadata, seek, comment at the captured time). Not on hosted: apply the
+  migration first, then push the code, then the owner adds the key in Vercel. Phase 3 (admin
+  classification and relay of feedback to editors) is not started. Design and feasibility:
+  `docs/EDITOR_WORKSPACE_ARCHITECTURE.md` sections 3 to 5, 10 and 11.
 - Not tested: hosted Supabase (MFA plan, SMTP, backups), mobile layouts in depth. Signed-in e2e
   covers inquiry submit, applicant sign-up and gates, editor A/B project isolation and admin MFA
   into `/admin` + `/admin/activity`; the offer, confirmation, submission, review and payment screens

@@ -320,6 +320,29 @@ converted -> Accepted as a project (linked once the project leaves draft); decli
 -> Not taken forward. Conversion always links the project to that client. At most 10 requests per
 client per 24 hours. Messages are C2b.
 
+## Client video review (Phase 2a, 2026-11-21, pending review)
+
+1. The editor submits a version (existing submissions flow). The admin prepares a **review copy**
+   (1080p or smaller H.264, fast start) in Google Drive, shared "Anyone with the link" (RUNBOOKS
+   §10).
+2. On the admin project page, card **Video review**: the admin picks the version, pastes the Drive
+   file link (or a direct https video link), optionally a label, instructions, a review deadline,
+   the length and frame rate, and starts the review (session **open**). One open review per
+   version; a new version gets its own review.
+3. The admin creates a **review link** (expires after 14 days by default, 1 to 90), copies the full
+   URL (shown once) and sends it to the reviewer. Several links per review are possible (one per
+   reviewer keeps each person's comments separate).
+4. The reviewer opens `/review/<token>` with no account, watches the version in EDITSTATION's
+   player, pauses and adds timecoded comments (optional display name). They see only their own
+   link's comments, as markers on the timeline and as a list.
+5. Comments arrive as **awaiting admin** and are listed per version on the admin card with their
+   timecode. In 2a they are not classified and not sent to the editor; feedback never changes pay
+   or revision allowance. Classification stays **per revision round** (Phase 3 turns approved
+   comments into one round through the existing revision rules).
+6. The admin can **revoke** a link (stops at once) and **close** the review (links still open the
+   video read-only, no more comments). After the review deadline, comments are refused too.
+   Expired, revoked and unknown links all show the same "not available" page.
+
 ## Payout details (decision E; Phase 12E, locked)
 
 1. **Locked (now):** `payout_details_enabled` is off until counsel confirms PDPA handling. Editors

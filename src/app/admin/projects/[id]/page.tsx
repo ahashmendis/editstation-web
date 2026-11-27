@@ -47,6 +47,8 @@ import {
 } from "@/features/projects/queries";
 import { AdminReviewPanel } from "@/features/submissions/components/panels";
 import { getSubmissionData } from "@/features/submissions/queries";
+import { AdminVideoReviewCard } from "@/features/review/components/admin-review-card";
+import { getAdminReviewData } from "@/features/review/queries";
 import { requireAdmin } from "@/lib/auth/access";
 
 export const metadata: Metadata = { title: "Project · Admin · EDITSTATION" };
@@ -66,15 +68,17 @@ async function ProjectContent({ params }: { params: PageProps<"/admin/projects/[
   await requireAdmin();
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
-  const [detail, options, access, submissionData, terms, billing, extras] = await Promise.all([
-    getProjectDetail(id),
-    getProjectFormOptions(),
-    getProjectAccessData(id),
-    getSubmissionData(id),
-    getProjectTerms(id),
-    getClientBilling(id),
-    getAdminAdjustmentData(id),
-  ]);
+  const [detail, options, access, submissionData, terms, billing, extras, reviews] =
+    await Promise.all([
+      getProjectDetail(id),
+      getProjectFormOptions(),
+      getProjectAccessData(id),
+      getSubmissionData(id),
+      getProjectTerms(id),
+      getClientBilling(id),
+      getAdminAdjustmentData(id),
+      getAdminReviewData(id),
+    ]);
   if (!detail) notFound();
   const clientUpdates = await getAdminClientUpdates(id);
   const working = access.assignments.filter(
@@ -349,6 +353,15 @@ async function ProjectContent({ params }: { params: PageProps<"/admin/projects/[
           projectStatus={archived ? "archived" : status}
           revisionAllowance={p.revision_allowance}
           data={submissionData}
+        />
+      ) : null}
+
+      {submissionData.submissions.length > 0 || reviews.sessions.length > 0 ? (
+        <AdminVideoReviewCard
+          projectId={p.id}
+          versions={submissionData.submissions.map((sub) => ({ id: sub.id, version: sub.version }))}
+          data={reviews}
+          archived={archived}
         />
       ) : null}
 
