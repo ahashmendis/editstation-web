@@ -85,7 +85,7 @@ test.describe("client area (C1)", () => {
     }).toPass({ timeout: 30_000 });
     await expect(record.getByText(emailX, { exact: true })).toBeVisible();
 
-    await adminPage.goto(`/admin/projects/${projectX}`);
+    await adminPage.goto(`/admin/projects/${projectX}/client`);
     await adminPage.waitForLoadState("networkidle");
     await adminPage.getByLabel("New update for the client").fill("E2E rough cut is underway.");
     await expect(async () => {
@@ -246,8 +246,13 @@ test.describe("client area (C1)", () => {
     await expect(adminPage.getByLabel("Client", { exact: true })).toHaveCount(0);
     await adminPage.getByRole("button", { name: "Convert to project" }).click();
     // Conversion plus the redirect compiles the admin project page under `next dev`: allow time.
-    await expect(adminPage).toHaveURL(/\/admin\/projects\/[0-9a-f-]{36}$/, { timeout: 60_000 });
-    const projectId = adminPage.url().split("/").at(-1)!;
+    // UX-1: the overview opens with the "converted" banner (?notice=), shown on the page.
+    await expect(adminPage).toHaveURL(
+      /\/admin\/projects\/[0-9a-f-]{36}\?notice=inquiry-converted$/,
+      { timeout: 60_000 },
+    );
+    await expect(adminPage.getByText("Inquiry converted into a draft project.")).toBeVisible();
+    const projectId = new URL(adminPage.url()).pathname.split("/").at(-1)!;
     expect(
       sql(`select client_id from public.project_internal where project_id = ${lit(projectId)};`),
     ).toBe(client);

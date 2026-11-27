@@ -24,9 +24,10 @@ export async function getInquiryFormOptions() {
   return { services: check(services), budgets: check(budgets) };
 }
 
-export type InquiryFilter = "open" | "closed" | "all";
+export type InquiryFilter = "new" | "open" | "closed" | "all";
 
 const FILTER_STATUSES: Record<InquiryFilter, InquiryStatus[] | null> = {
+  new: ["new"],
   open: OPEN_INQUIRY_STATUSES,
   closed: ["converted", "declined", "closed", "spam"],
   all: null,

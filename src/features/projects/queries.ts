@@ -2,12 +2,70 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 
-import type { ProjectFilter } from "./constants";
+import type { AssignmentStatus } from "@/features/access/constants";
+import { businessToday } from "@/features/billing/constants";
+import { getBusinessTimezone } from "@/features/billing/queries";
+import type { RevisionStatus, SubmissionOutcome } from "@/features/submissions/constants";
+
+import { ATTENTION_LIST_CAP, type ProjectFilter, type ProjectStatus } from "./constants";
+import type { NextStepFacts } from "./next-step";
 
 function check<T>(result: { data: T | null; error: unknown }): T {
   if (result.error) throw result.error;
   if (result.data === null) throw new Error("Unexpected empty result");
   return result.data;
+}
+
+/**
+ * Project ids for the "needs attention" filters (UX-1), from current client milestones: a transfer
+ * recorded but not verified, or a due date passed without verified money. Cancelled and archived
+ * projects are left out. Deterministic (earliest due date, then milestone id) so the dashboard
+ * count and the list always use the same subset; returns at most CAP + 1 ids so a caller can tell
+ * the list was capped.
+ */
+async function attentionProjectIds(filter: "to_verify" | "client_overdue"): Promise<string[]> {
+  const supabase = await createClient();
+  let query = supabase
+    .from("client_milestones")
+    .select("id, project_id, due_date, projects!inner(status, archived_at)")
+    .is("voided_at", null)
+    .neq("projects.status", "cancelled")
+    .is("projects.archived_at", null);
+  if (filter === "to_verify") query = query.eq("verification_status", "received_unverified");
+  else {
+    const today = businessToday(await getBusinessTimezone());
+    query = query.neq("verification_status", "verified").lt("due_date", today);
+  }
+  const rows = check(
+    await query
+      .order("due_date", { ascending: true, nullsFirst: false })
+      .order("id", { ascending: true })
+      .limit(1000),
+  );
+  const ids: string[] = [];
+  for (const r of rows) {
+    if (!ids.includes(r.project_id)) ids.push(r.project_id);
+    if (ids.length > ATTENTION_LIST_CAP) break;
+  }
+  return ids;
+}
+
+/**
+ * How many projects a "needs attention" filter of the project list shows (not archived, not
+ * cancelled). For the milestone filters the result is at most CAP + 1, meaning "more than CAP".
+ */
+export async function countAttentionProjects(
+  filter: "to_verify" | "client_overdue" | "in_review",
+): Promise<number> {
+  if (filter !== "in_review") return (await attentionProjectIds(filter)).length;
+  const supabase = await createClient();
+  const { count, error } = await supabase
+    .from("projects")
+    .select("id", { count: "exact", head: true })
+    .is("archived_at", null)
+    .eq("status", "in_review");
+  if (error) throw error;
+  return count ?? 0;
 }
 
 /** Admin project list (RLS: MFA admins only). */
@@ -16,7 +74,7 @@ export async function listProjects(filter: ProjectFilter) {
   let query = supabase
     .from("projects")
     .select(
-      "id, title, brief_type, status, deadline, archived_at, current_brief_version, updated_at",
+      "id, title, brief_type, status, status_before_hold, deadline, archived_at, current_brief_version, updated_at",
     )
     .order("updated_at", { ascending: false })
     .limit(200);
@@ -24,9 +82,158 @@ export async function listProjects(filter: ProjectFilter) {
   else {
     query = query.is("archived_at", null);
     if (filter === "active") query = query.neq("status", "cancelled");
-    else if (filter !== "all") query = query.eq("status", filter);
+    else if (filter === "to_verify" || filter === "client_overdue") {
+      const ids = (await attentionProjectIds(filter)).slice(0, ATTENTION_LIST_CAP);
+      if (ids.length === 0) return [];
+      query = query.in("id", ids).neq("status", "cancelled");
+    } else if (filter !== "all") query = query.eq("status", filter);
   }
   return check(await query);
+}
+
+function chunks<T>(items: readonly T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+/**
+ * Facts for nextStep() for a set of projects, read in a few batched queries (RLS: MFA admins).
+ * Ids are sent in chunks so the request URL stays short.
+ */
+export async function getNextStepFacts(
+  projects: readonly {
+    id: string;
+    status: string;
+    archived_at: string | null;
+    status_before_hold: string | null;
+  }[],
+): Promise<Map<string, NextStepFacts>> {
+  const facts = new Map<string, NextStepFacts>();
+  if (projects.length === 0) return facts;
+  const supabase = await createClient();
+  for (const p of projects) {
+    facts.set(p.id, {
+      status: p.status as ProjectStatus,
+      archived: p.archived_at !== null,
+      statusBeforeHold: (p.status_before_hold as ProjectStatus | null) ?? null,
+      assignments: [],
+      termsAgreed: false,
+      hasClientPrice: false,
+      milestones: [],
+      submissions: [],
+      revisions: [],
+      openAssetReports: 0,
+      gate: null,
+    });
+  }
+  const get = (id: string) => facts.get(id)!;
+
+  for (const ids of chunks(
+    projects.map((p) => p.id),
+    50,
+  )) {
+    const [assignments, terms, internal, milestones, submissions, revisions, reports] =
+      await Promise.all([
+        supabase.from("assignments").select("id, project_id, status").in("project_id", ids),
+        supabase
+          .from("project_terms")
+          .select("project_id")
+          .eq("status", "agreed")
+          .in("project_id", ids),
+        supabase.from("project_internal").select("project_id, client_price").in("project_id", ids),
+        supabase
+          .from("client_milestones")
+          .select("project_id, kind, verification_status, invoice_issued_at")
+          .is("voided_at", null)
+          .in("project_id", ids)
+          .order("seq"),
+        supabase.from("submissions").select("project_id, version, outcome").in("project_id", ids),
+        supabase.from("revision_requests").select("project_id, status").in("project_id", ids),
+        supabase
+          .from("asset_access_reports")
+          .select("project_id")
+          .is("resolved_at", null)
+          .in("project_id", ids),
+      ]);
+    const assignmentRows = check(assignments);
+    for (const a of assignmentRows)
+      (get(a.project_id).assignments as { status: AssignmentStatus }[]).push({ status: a.status });
+    // The start gate matters only at the start stage: an assigned project's confirmed editor.
+    const starting = assignmentRows.filter(
+      (a) => a.status === "confirmed" && get(a.project_id).status === "assigned",
+    );
+    if (starting.length > 0) {
+      const [gates, waiting] = await Promise.all([
+        Promise.all(
+          starting.map(async (a) => {
+            const { data, error } = await supabase.rpc("get_assignment_gate", {
+              p_assignment_id: a.id,
+            });
+            if (error) throw error;
+            return [a.project_id, Array.isArray(data) ? data[0] : data] as const;
+          }),
+        ),
+        supabase
+          .from("editor_interpretations")
+          .select("assignment_id")
+          .eq("status", "submitted")
+          .in(
+            "assignment_id",
+            starting.map((a) => a.id),
+          ),
+      ]);
+      const waitingIds = new Set(check(waiting).map((w) => w.assignment_id));
+      for (const [projectId, g] of gates) {
+        if (!g) continue;
+        const assignment = starting.find((a) => a.project_id === projectId)!;
+        get(projectId).gate = {
+          ready: g.ready,
+          compensationApproved: g.compensation_approved,
+          briefConfirmed: g.brief_confirmed,
+          interpretationRequired: g.interpretation_required,
+          interpretationAccepted: g.interpretation_accepted,
+          interpretationWaitingReview: waitingIds.has(assignment.id),
+          editorActive: g.editor_active,
+          depositVerified: g.client_deposit_verified,
+        };
+      }
+    }
+    for (const t of check(terms)) get(t.project_id).termsAgreed = true;
+    for (const i of check(internal))
+      get(i.project_id).hasClientPrice = i.client_price !== null && Number(i.client_price) > 0;
+    for (const m of check(milestones))
+      (get(m.project_id).milestones as NextStepFacts["milestones"][number][]).push({
+        kind: m.kind,
+        verificationStatus: m.verification_status,
+        invoiceIssuedAt: m.invoice_issued_at,
+      });
+    for (const s of check(submissions))
+      (get(s.project_id).submissions as NextStepFacts["submissions"][number][]).push({
+        version: s.version,
+        outcome: s.outcome as SubmissionOutcome | null,
+      });
+    for (const r of check(revisions))
+      (get(r.project_id).revisions as NextStepFacts["revisions"][number][]).push({
+        status: r.status as RevisionStatus,
+      });
+    for (const r of check(reports)) get(r.project_id).openAssetReports += 1;
+  }
+  return facts;
+}
+
+/** The workspace header row of one project (title, status, brief type), or null. */
+export async function getProjectHeader(projectId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("projects")
+    .select(
+      "id, title, status, status_before_hold, archived_at, brief_type, current_brief_version, deadline",
+    )
+    .eq("id", projectId)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
 }
 
 /** Options for project and conversion forms. */

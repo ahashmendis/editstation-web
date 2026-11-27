@@ -3,6 +3,56 @@
 Detailed implementation and verification history, newest first. Read only when you need the
 specifics of an earlier phase; `CURRENT_STATUS.md` is the session starting point.
 
+## 2026-11-27: UX overhaul phase UX-1 (admin workspace)
+
+- **Uncommitted, pending owner review; local only.** Spec:
+  `docs/superpowers/specs/2026-11-27-ux-overhaul-design.md` (UX-1 only). No database, migration,
+  authorisation, money or approval change; panels moved, not rewritten.
+- Shared building blocks in `src/components/workspace/` (DESIGN_SYSTEM 6a): `PageHeader`,
+  `SectionNav`, `ActionCard`/`StatTile`, `StatusChip`, `WorkspaceEmptyState`, `ConfirmDialog`
+  (base-ui AlertDialog, already installed; no new dependency or shadcn component), `ActionBanner` +
+  `notices.ts`, skeletons.
+- Admin project workspace: `/admin/projects/[id]` is now a layout (header with breadcrumbs, Back,
+  status chips, next step; section tabs) and eight pages: Overview (status changes, archive behind
+  a confirm dialog, key details with the unchanged details form in a Sheet, recent activity),
+  Brief (brief editor, Assets, Shown before confirmation, version history), Editor (open
+  opportunity, Editors, brief confirmation, Asset access, Folder shares), Pay and billing (Terms,
+  Client billing, extra pay, cancellation settlement, link to Earnings), Submissions, Video review,
+  Client updates, Activity (Notes, history). `AdminAccessPanels` split into
+  `AdminBriefAccessPanels` / `AdminEditorAccessPanels` / `AdminNotesPanel` (same cards). Shared page
+  rules moved to pure `features/projects/workspace.ts` (unchanged logic, unit-tested).
+- `nextStep()` (`features/projects/next-step.ts`, pure, unit-tested for every status and the main
+  edge cases) from assignments, terms, client milestones, submissions, change requests and open
+  asset reports (`getNextStepFacts`, batched reads under existing RLS).
+- `/admin` dashboard: "Needs your attention" ActionCards from existing tables/RLS/admin functions
+  (`features/admin-dashboard`), recent activity strip, editor counts and pilot metrics kept.
+  New list filters: projects `in_review`, `to_verify`, `client_overdue`; inquiries `new`.
+- Projects list rows are clickable cards with status, waiting-on and next step.
+- Deep links: notifications (counteroffer, interest, asset report → Editor; submission →
+  Submissions; auto-hold, adjustment answered → Pay), audit entries (by action, via
+  `projectSectionForAction`), access review → Editor, earnings payment → Pay. Create project and
+  convert inquiry redirect with `?notice=` (the only change in a server action file: the redirect
+  URL).
+- Tests: unit tests for `nextStep`, sections, notices, section path, workspace rules, dashboard
+  cards, notification and audit links; e2e specs moved to the sections (terms, billing, settlement
+  → `/pay`; opportunities → `/editor`; review → `/review`; client update → `/client`), new
+  `tests/e2e/admin-workspace.spec.ts` (every section by URL and tab, aria-current, next step,
+  confirm dialog and sheet keyboard checks, 375px no-side-scroll, editor gate) and signed-out gates
+  for every section. Screenshots: `docs/ux-screenshots/`.
+- Review follow-ups (same day): the client-payment filters leave out cancelled and archived
+  projects and pick a deterministic subset (earliest due date, then id; the card shows "100+" past
+  the 100 the list shows); `nextStep` reads the confirmed editor's start gate
+  (`get_assignment_gate`, plus a submitted interpretation) so after a verified deposit it says
+  "Review the interpretation", "View the brief confirmation" (waiting on the editor), "Start work"
+  (gate ready) or "Reassign or keep the editor"; a hold whose deposit is now verified says "Resume
+  the project"; archived projects point to the overview (restore). Activity log gets a validated
+  period filter (`?since=24h|7d|30d`) so the review-comments card and its list match. Zero
+  attention cards are de-emphasised (dashed, muted, "Nothing waiting" in words; waiting ones carry
+  a "Needs action" chip) and sorted after waiting ones; recent activity rows (dashboard, project
+  overview) are whole-row targets (`ActivityList`); the section tabs scroll only their own row.
+  New e2e: cancelled projects stay out of the payment filters; the details side panel keeps focus
+  inside, shows the validation message inside and returns focus.
+
 ## 2026-11-21: Editor workspace Phase 2a (client video review foundation)
 
 - **Uncommitted, pending owner review; local only.** Plan: EDITOR_WORKSPACE_ARCHITECTURE sections

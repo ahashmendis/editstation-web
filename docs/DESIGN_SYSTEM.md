@@ -112,6 +112,31 @@ used only for the active item.
   `userMessageFromDbError`, retry action).
 - **Motion:** 150-200ms ease for hover/focus/dialogs; respect `prefers-reduced-motion`.
 
+## 6a. Workspace building blocks (UX-1, 2026-11-27)
+
+Shared in `src/components/workspace/`; every action is a real button (`buttonVariants`: primary,
+outline/secondary, destructive), links only inside text.
+
+- **`PageHeader`**: breadcrumbs (`nav[aria-label=Breadcrumb]`), a Back button, the h1, status
+  chips, one primary action (plus optional secondary actions) and a slot for `SectionNav`.
+- **`SectionNav`** (client): route-based tabs rendered as buttons, `aria-current="page"` on the
+  current one (`section-path.ts`), 44px targets on phones; the row scrolls sideways inside itself at
+  375px so the page never does (it scrolls only its own row to the current tab).
+- **`ActionCard`** (count, label, hint, one button to the filtered list; a waiting card gets a
+  purple edge, a "Needs action" chip and the primary button; a zero card is dashed and muted with
+  "Nothing waiting" in words; waiting cards sort first) and **`StatTile`** (a figure for context).
+- **`ActivityList`**: short activity lists where each row is one whole-row target (44px) to the
+  right page, audit text unchanged.
+- **`StatusChip`**: icon plus text, a different icon shape per tone; status is never colour alone.
+  Project statuses use `ProjectStatusChip` / `WaitingOnChip` (`features/projects/components`).
+- **`WorkspaceEmptyState`**: what is missing and one button to act.
+- **`ConfirmDialog`** (client, base-ui AlertDialog): names the action and its consequence, focus is
+  trapped, Escape/Cancel close it and focus returns to the trigger; wraps a server action.
+- **`ActionBanner`** (client): the result of an action that redirected, from a short
+  `?notice=<key>` whose text comes only from the fixed list in `notices.ts` (unknown keys show
+  nothing); `role=status`, dismissible (removes the key from the URL).
+- **`SectionLoading` / `HeaderLoading`**: skeletons inside each section's `<Suspense>`.
+
 ## 7. React Bits (optional, public site only)
 
 At most two or three selected effects on the home page hero (for example a subtle text or background

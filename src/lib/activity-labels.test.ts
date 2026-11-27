@@ -143,6 +143,18 @@ describe("activityEntityHref", () => {
     expect(activityEntityHref("client_inquiry", id)).toBe(`/admin/inquiries/${id}`);
     expect(activityEntityHref("payment", id)).toBe(`/admin/earnings/${id}`);
   });
+  it("opens the project workspace section the action belongs to", () => {
+    expect(activityEntityHref("project", id, "project.created")).toBe(`/admin/projects/${id}`);
+    expect(activityEntityHref("project", id, "review.comment_added")).toBe(
+      `/admin/projects/${id}/review`,
+    );
+    expect(activityEntityHref("project", id, "client_milestone.verified")).toBe(
+      `/admin/projects/${id}/pay`,
+    );
+    expect(activityEntityHref("project", id, "submission.submitted")).toBe(
+      `/admin/projects/${id}/submissions`,
+    );
+  });
   it("returns null for other entities or non-uuid ids", () => {
     expect(activityEntityHref("assignment", id)).toBeNull();
     expect(activityEntityHref("project", "../x")).toBeNull();

@@ -103,6 +103,22 @@ manage applications (above); invite/assign/reassign; review counteroffers; confi
 review submissions; request revisions or approve; track and mark payment status; view activity
 history.
 
+**Navigation (UX-1, 2026-11-27, pending owner review):** `/admin` opens on a **Needs your
+attention** queue: one card per queue (new inquiries, applications to review, client payments to
+verify, submissions waiting for review, video review comments from the last 7 days, client payments
+overdue, editor payments to approve and to send, folder access to take back), each with a count and
+one button that opens the matching filtered list; then recent activity, editor counts and the pilot
+metrics. The projects list shows each project as one clickable card with its status, who it is
+waiting on and its next step. Each project is a workspace with a persistent header (breadcrumbs,
+Back, status chips, the next step as the primary button) and route-based sections:
+`/admin/projects/<id>` (Overview: next step, status changes, archive, key details edited in a side
+panel, recent activity), `/brief` (brief, assets, what invited editors see, version history),
+`/editor` (open opportunity, invitations, offers and negotiation, brief confirmation and start,
+asset access, folder shares), `/pay` (terms, client billing, extra pay and scope quotes,
+cancellation settlement), `/submissions` (review, change requests, complete), `/review` (client
+video review), `/client` (client updates) and `/activity` (admin notes, history). Notifications and
+audit entries open the section that holds the next action.
+
 ## Applicant area _(2026-11-11)_
 
 Account · application form (draft → submit) · application status · respond to admin information

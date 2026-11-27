@@ -28,6 +28,7 @@ import {
   updateClientSchema,
   updateProjectSchema,
 } from "./schemas";
+import { withNotice } from "@/components/workspace/notices";
 
 type Failure = { code: string; message: string };
 
@@ -66,7 +67,7 @@ export async function createProjectAction(_prev: FormState, formData: FormData) 
   });
   if (error) return failed(error, projectKeptValues(formData));
   projectPaths();
-  redirect(`/admin/projects/${data}`);
+  redirect(withNotice(`/admin/projects/${data}`, "project-created"));
 }
 
 /** Edit project details. Never creates a brief version. */
@@ -232,5 +233,5 @@ export async function convertInquiryAction(_prev: FormState, formData: FormData)
   revalidatePath("/admin/inquiries");
   revalidatePath(`/admin/inquiries/${v.inquiryId}`);
   projectPaths();
-  redirect(`/admin/projects/${data}`);
+  redirect(withNotice(`/admin/projects/${data}`, "inquiry-converted"));
 }

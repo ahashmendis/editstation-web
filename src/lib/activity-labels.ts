@@ -1,3 +1,5 @@
+import { projectSectionForAction, projectSectionHref } from "@/features/projects/sections";
+
 /**
  * Plain-language labels for `activity_logs.action` codes. Codes come from the audit triggers and
  * admin functions in supabase/migrations; unknown codes fall back to "Updated".
@@ -193,12 +195,19 @@ export function entityTypeLabel(entityType: string): string {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Admin page for an audit row's entity, when one exists. */
-export function activityEntityHref(entityType: string, entityId: string): string | null {
+/**
+ * Admin page for an audit row's entity, when one exists. For a project, the action picks the
+ * workspace section it belongs to (UX-1); without one it is the project overview.
+ */
+export function activityEntityHref(
+  entityType: string,
+  entityId: string,
+  action?: string | null,
+): string | null {
   if (!UUID.test(entityId)) return null;
   switch (entityType) {
     case "project":
-      return `/admin/projects/${entityId}`;
+      return projectSectionHref(entityId, projectSectionForAction(action));
     case "client_inquiry":
       return `/admin/inquiries/${entityId}`;
     case "editor_application":

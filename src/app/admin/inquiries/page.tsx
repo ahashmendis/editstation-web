@@ -15,6 +15,7 @@ export const metadata: Metadata = { title: "Inquiries · Admin · EDITSTATION" }
 
 const FILTERS: { value: InquiryFilter; label: string }[] = [
   { value: "open", label: "Open" },
+  { value: "new", label: "New" },
   { value: "closed", label: "Closed" },
   { value: "all", label: "All" },
 ];

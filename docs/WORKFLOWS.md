@@ -84,6 +84,12 @@ Re-application after rejection (decision M): only an admin can reopen a rejected
 
 ## 3. Project workflow (KB §5)
 
+_Admin screens (UX-1, 2026-11-27): each step below is done on a section of the admin project
+workspace (`/admin/projects/<id>` and its `/brief`, `/editor`, `/pay`, `/submissions`, `/review`,
+`/client`, `/activity` sub-routes); "the admin project page" in older notes below means that
+workspace. The header's next step is derived from the real states by `nextStep()`
+(`src/features/projects/next-step.ts`); it only points to the section, the database still decides._
+
 1. Admin creates project (from scratch, or by converting an inquiry), selects brief type.
 2. Adds deliverables, footage, instructions, references.
 3. Sets proposed compensation and deadline.

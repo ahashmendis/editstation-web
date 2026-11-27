@@ -200,6 +200,13 @@ needed). Phase 4 design: `docs/superpowers/specs/2026-11-13-phase4-projects-brie
   migration first, then push the code, then the owner adds the key in Vercel. Phase 3 (admin
   classification and relay of feedback to editors) is not started. Design and feasibility:
   `docs/EDITOR_WORKSPACE_ARCHITECTURE.md` sections 3 to 5, 10 and 11.
+- UX overhaul UX-1 (2026-11-27, local, reviewed, uncommitted pending owner approval): admin project
+  workspace with each part on its own route (overview, brief, editor, pay, submissions, video review,
+  client updates, activity), a next-step button from real state, a 'Needs your attention' admin
+  dashboard, shared components in `src/components/workspace/`. No database change. UX-2 (editor area)
+  and UX-3 (client area) are not started. Design: `docs/superpowers/specs/2026-11-27-ux-overhaul-design.md`.
+  The landing page now has a 'For editors' section and a video-review point under 'For clients'.
+  The Drive key (`NEXT_PUBLIC_DRIVE_API_KEY`) is still not set in Vercel.
 - Not tested: hosted Supabase (MFA plan, SMTP, backups), mobile layouts in depth. Signed-in e2e
   covers inquiry submit, applicant sign-up and gates, editor A/B project isolation and admin MFA
   into `/admin` + `/admin/activity`; the offer, confirmation, submission, review and payment screens

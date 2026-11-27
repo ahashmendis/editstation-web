@@ -44,7 +44,7 @@ test.describe("client video review (Phase 2a)", () => {
     const adminContext = await browser.newContext();
     const adminPage = await adminContext.newPage();
     await adminSignIn(adminPage, admin);
-    await adminPage.goto(`/admin/projects/${projectId}`);
+    await adminPage.goto(`/admin/projects/${projectId}/review`);
     const card = adminPage.locator("[data-slot=card]").filter({
       has: adminPage.getByText("Video review", { exact: true }),
     });

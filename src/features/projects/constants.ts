@@ -54,12 +54,18 @@ export const PROJECT_FILTERS = [
   { value: "active", label: "Active" },
   { value: "draft", label: "Draft" },
   { value: "open", label: "Open" },
+  { value: "in_review", label: "Waiting for review" },
+  { value: "to_verify", label: "Client payments to verify" },
+  { value: "client_overdue", label: "Client payments overdue" },
   { value: "on_hold", label: "On hold" },
   { value: "cancelled", label: "Cancelled" },
   { value: "archived", label: "Archived" },
   { value: "all", label: "All" },
 ] as const;
 export type ProjectFilter = (typeof PROJECT_FILTERS)[number]["value"];
+
+/** The most projects a "needs attention" project filter lists (the dashboard then shows "100+"). */
+export const ATTENTION_LIST_CAP = 100;
 
 export type StatusAction = {
   to: ProjectStatus;

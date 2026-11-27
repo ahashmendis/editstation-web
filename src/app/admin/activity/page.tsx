@@ -16,6 +16,7 @@ import {
   entityTypeLabel,
   isKnownActivityAction,
 } from "@/lib/activity-labels";
+import { ACTIVITY_PERIODS, activityPeriodStart, parseActivityPeriod } from "@/lib/activity-period";
 import { requireAdmin } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
 
@@ -47,6 +48,8 @@ async function ActivityContent({
       : "";
   const action =
     typeof params.action === "string" && isKnownActivityAction(params.action) ? params.action : "";
+  const since = parseActivityPeriod(params.since);
+  const sinceStart = activityPeriodStart(since);
 
   // Read-only, through RLS: activity_logs is visible only to an MFA admin (private.is_admin()).
   const supabase = await createClient();
@@ -57,6 +60,7 @@ async function ActivityContent({
     .limit(LIMIT);
   if (entity) query = query.eq("entity_type", entity);
   if (action) query = query.eq("action", action);
+  if (sinceStart) query = query.gte("created_at", sinceStart);
   const { data: rows, error } = await query;
   if (error) throw error;
 
@@ -66,7 +70,7 @@ async function ActivityContent({
       subtitle="The audit trail of every recorded change. Read-only."
       actions={<SignOutButton />}
     >
-      <form method="get" className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <form method="get" className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
         <div className="grid gap-1">
           <label htmlFor="entity" className="text-sm font-medium">
             Record type
@@ -95,11 +99,24 @@ async function ActivityContent({
             ))}
           </select>
         </div>
+        <div className="grid gap-1">
+          <label htmlFor="since" className="text-sm font-medium">
+            Period
+          </label>
+          <select id="since" name="since" defaultValue={since} className={selectClass}>
+            <option value="">All time</option>
+            {ACTIVITY_PERIODS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="flex gap-2">
           <Button type="submit" className="min-h-11">
             Filter
           </Button>
-          {entity || action ? (
+          {entity || action || since ? (
             <Link
               href="/admin/activity"
               className="hover:bg-muted inline-flex min-h-11 items-center rounded-md border px-3 text-sm"
@@ -113,15 +130,17 @@ async function ActivityContent({
       <Card>
         <CardContent>
           {rows.length === 0 ? (
-            <EmptyState title={entity || action ? "No matching activity" : "No activity yet"}>
-              {entity || action
-                ? "Try a different record type or action."
+            <EmptyState
+              title={entity || action || since ? "No matching activity" : "No activity yet"}
+            >
+              {entity || action || since
+                ? "Try a different record type, action or period."
                 : "Changes to inquiries, applications, projects and payments are logged here."}
             </EmptyState>
           ) : (
             <ul className="divide-y">
               {rows.map((row) => {
-                const href = activityEntityHref(row.entity_type, row.entity_id);
+                const href = activityEntityHref(row.entity_type, row.entity_id, row.action);
                 return (
                   <li key={row.id} className="grid gap-1 py-3 text-sm">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">

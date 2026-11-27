@@ -1,13 +1,34 @@
+import {
+  BadgeCheck,
+  Banknote,
+  ClipboardCheck,
+  FolderLock,
+  Inbox,
+  MessageSquare,
+  Receipt,
+  TriangleAlert,
+  UserPlus,
+  type LucideIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { AreaShell, Loading } from "@/components/auth-shell";
-import { SignOutButton } from "@/components/sign-out-button";
+import { Loading } from "@/components/auth-shell";
 import { EmptyState } from "@/components/empty-state";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ActionCard, StatTile } from "@/components/workspace/action-card";
+import { ActivityList } from "@/components/workspace/activity-list";
+import { PageHeader } from "@/components/workspace/page-header";
+import {
+  attentionCards,
+  attentionTotal,
+  type AttentionIcon,
+} from "@/features/admin-dashboard/cards";
+import { getAttentionCounts } from "@/features/admin-dashboard/queries";
+import { formatDateTime } from "@/features/applications/components/status-badge";
 import { runTimedRules } from "@/features/billing/timed-rules";
-import { countNewInquiries } from "@/features/inquiries/queries";
 import { BarChart, MetricCard } from "@/features/metrics/components/metric-charts";
 import {
   APPLICATION_LABEL,
@@ -22,9 +43,11 @@ import {
   PROJECT_ORDER,
 } from "@/features/metrics/constants";
 import { getDashboardMetrics } from "@/features/metrics/queries";
-import { activityLabel } from "@/lib/activity-labels";
+import { PROJECT_SECTION_LABEL, projectSectionForAction } from "@/features/projects/sections";
+import { activityEntityHref, activityLabel, entityTypeLabel } from "@/lib/activity-labels";
 import { requireAdmin, type EditorAccessStatus } from "@/lib/auth/access";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Admin · EDITSTATION" };
 
@@ -34,6 +57,18 @@ const STATUS_LABEL: Record<EditorAccessStatus, string> = {
   active: "Active editors",
   suspended: "Suspended",
   revoked: "Revoked",
+};
+
+const ICON: Record<AttentionIcon, LucideIcon> = {
+  inquiries: Inbox,
+  applications: UserPlus,
+  verify: BadgeCheck,
+  overdue: TriangleAlert,
+  submissions: ClipboardCheck,
+  comments: MessageSquare,
+  approve: Receipt,
+  send: Banknote,
+  access: FolderLock,
 };
 
 // Own Suspense boundary: per-request data must not block navigation into this page.
@@ -51,17 +86,17 @@ async function AdminContent() {
   await runTimedRules();
   const supabase = await createClient();
 
-  // Both queries go through RLS: they return everything only because this
-  // session is an admin with MFA (private.is_admin()).
-  const [newInquiries, metrics, editors, logs] = await Promise.all([
-    countNewInquiries(),
+  // Everything goes through RLS: it returns rows only because this session is an admin with MFA
+  // (private.is_admin()).
+  const [attention, metrics, editors, logs] = await Promise.all([
+    getAttentionCounts(),
     getDashboardMetrics(),
     supabase.from("editor_profiles").select("access_status"),
     supabase
       .from("activity_logs")
       .select("id, action, entity_type, entity_id, created_at")
       .order("created_at", { ascending: false })
-      .limit(10),
+      .limit(8),
   ]);
   if (editors.error) throw editors.error;
   if (logs.error) throw logs.error;
@@ -71,35 +106,113 @@ async function AdminContent() {
     number
   >;
   for (const row of editors.data) counts[row.access_status] += 1;
+  const cards = attentionCards(attention);
+  const total = attentionTotal(attention);
 
   return (
-    <AreaShell
-      title="Admin overview"
-      subtitle={access.email ?? undefined}
-      actions={<SignOutButton />}
-    >
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-3xl tabular-nums">{newInquiries}</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm">
-          <Link href="/admin/inquiries" className="underline">
-            New client inquiries
+    <main className="mx-auto grid w-full max-w-5xl min-w-0 gap-8 px-4 py-10">
+      <PageHeader
+        title="Admin overview"
+        subtitle={access.email ?? undefined}
+        primaryAction={
+          <Link
+            href="/admin/projects/new"
+            className={cn(buttonVariants({ size: "lg" }), "min-h-11 w-full px-4 sm:w-auto")}
+          >
+            New project
           </Link>
-        </CardContent>
-      </Card>
+        }
+        secondaryActions={
+          <Link
+            href="/admin/projects"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "min-h-11 w-full px-4 sm:w-auto",
+            )}
+          >
+            All projects
+          </Link>
+        }
+      />
 
-      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {STATUSES.map((status) => (
-          <Card key={status}>
-            <CardHeader>
-              <CardTitle className="text-3xl tabular-nums">{counts[status]}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-muted-foreground text-sm">
-              {STATUS_LABEL[status]}
-            </CardContent>
-          </Card>
-        ))}
+      <section aria-labelledby="attention" className="grid gap-4">
+        <div className="grid gap-1">
+          <h2 id="attention" className="text-lg font-semibold">
+            Needs your attention
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            {total === 0
+              ? "Nothing is waiting for you right now."
+              : `${total} ${total === 1 ? "item is" : "items are"} waiting. Each button opens the matching list.`}
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {cards.map((card) => {
+            const Icon = ICON[card.icon];
+            return (
+              <ActionCard
+                key={card.key}
+                count={card.count}
+                display={card.display}
+                label={card.label}
+                hint={card.hint}
+                href={card.href}
+                actionLabel={card.actionLabel}
+                icon={<Icon />}
+              />
+            );
+          })}
+        </div>
+      </section>
+
+      <section aria-labelledby="recent-activity" className="grid gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="recent-activity" className="text-lg font-semibold">
+            Recent activity
+          </h2>
+          <Link
+            href="/admin/activity"
+            className={cn(buttonVariants({ variant: "outline" }), "min-h-11 sm:min-h-9")}
+          >
+            View all activity
+          </Link>
+        </div>
+        <Card>
+          <CardContent>
+            {logs.data.length === 0 ? (
+              <EmptyState title="No activity yet">
+                Changes to applications, inquiries, projects and payments are logged here.
+              </EmptyState>
+            ) : (
+              <ActivityList
+                label="Latest changes"
+                items={logs.data.map((log) => {
+                  const project = log.entity_type === "project";
+                  return {
+                    id: String(log.id),
+                    label: activityLabel(log.action),
+                    meta: project
+                      ? `Project · ${PROJECT_SECTION_LABEL[projectSectionForAction(log.action)]}`
+                      : entityTypeLabel(log.entity_type),
+                    time: formatDateTime(log.created_at),
+                    href: activityEntityHref(log.entity_type, log.entity_id, log.action),
+                  };
+                })}
+              />
+            )}
+          </CardContent>
+        </Card>
+      </section>
+
+      <section aria-labelledby="editors" className="grid gap-4">
+        <h2 id="editors" className="text-lg font-semibold">
+          Editors
+        </h2>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {STATUSES.map((status) => (
+            <StatTile key={status} value={counts[status]} label={STATUS_LABEL[status]} />
+          ))}
+        </div>
       </section>
 
       <section aria-labelledby="pilot-metrics" className="grid gap-4">
@@ -194,40 +307,16 @@ async function AdminContent() {
                   ))}
                 </dl>
               )}
-              <Link href="/admin/earnings" className="mt-3 inline-block text-sm underline">
+              <Link
+                href="/admin/earnings"
+                className={cn(buttonVariants({ variant: "outline" }), "mt-3 min-h-11 sm:min-h-9")}
+              >
                 Open earnings
               </Link>
             </CardContent>
           </Card>
         </div>
       </section>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent activity</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {logs.data.length === 0 ? (
-            <EmptyState title="No activity yet">
-              Changes to applications, inquiries and editor access are logged here.
-            </EmptyState>
-          ) : (
-            <ul className="grid gap-2 text-sm">
-              {logs.data.map((log) => (
-                <li key={log.id} className="flex flex-wrap justify-between gap-2">
-                  <span className="font-medium">{activityLabel(log.action)}</span>
-                  <span className="text-muted-foreground tabular-nums">
-                    {new Date(log.created_at).toISOString().replace("T", " ").slice(0, 16)} UTC
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Link href="/admin/activity" className="mt-3 inline-block text-sm underline">
-            View all activity
-          </Link>
-        </CardContent>
-      </Card>
-    </AreaShell>
+    </main>
   );
 }

@@ -18,6 +18,7 @@ import { formatDateTime } from "@/features/applications/components/status-badge"
 import { UserAvatar } from "@/features/profile/components/user-avatar";
 import { getAvatarUrlsForUsers } from "@/features/profile/queries";
 import { requireAdmin } from "@/lib/auth/access";
+import { projectSectionHref } from "@/features/projects/sections";
 
 export const metadata: Metadata = { title: "Access review · Admin · EDITSTATION" };
 
@@ -68,7 +69,7 @@ async function AccessReviewContent() {
                     </span>
                   </div>
                   <p>
-                    <Link href={`/admin/projects/${r.projectId}`} className="underline">
+                    <Link href={projectSectionHref(r.projectId, "editor")} className="underline">
                       {r.projectTitle}
                     </Link>
                   </p>

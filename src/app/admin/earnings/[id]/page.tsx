@@ -28,6 +28,7 @@ import { colomboDay } from "@/features/payments/summary";
 import { AdminPayoutCard } from "@/features/payouts/components/payout-cards";
 import { getAdminPayout } from "@/features/payouts/queries";
 import { requireAdmin } from "@/lib/auth/access";
+import { projectSectionHref } from "@/features/projects/sections";
 
 export const metadata: Metadata = { title: "Payment · Admin · EDITSTATION" };
 
@@ -85,7 +86,7 @@ async function PaymentContent({ params }: { params: PageProps<"/admin/earnings/[
         <CardContent>
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
             <Fact label="Project">
-              <Link href={`/admin/projects/${p.projectId}`} className="underline">
+              <Link href={projectSectionHref(p.projectId, "pay")} className="underline">
                 {p.projectTitle}
               </Link>
             </Fact>

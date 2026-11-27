@@ -62,19 +62,41 @@ function ExternalLink({ href, children }: { href: string; children: React.ReactN
   );
 }
 
-export function AdminAccessPanels({
+/**
+ * Brief page of the admin project workspace (UX-1): the asset links and what invited editors see
+ * before confirmation.
+ */
+export function AdminBriefAccessPanels({
+  projectId,
+  locked,
+  references,
+  data,
+}: Pick<Props, "projectId" | "locked" | "references" | "data">) {
+  return (
+    <>
+      <AssetsCard projectId={projectId} locked={locked} data={data} />
+      <EarlyAccessCard projectId={projectId} locked={locked} references={references} data={data} />
+    </>
+  );
+}
+
+/**
+ * Editor page of the admin project workspace (UX-1): invitations, offers and negotiation, asset
+ * access checks and folder shares.
+ */
+export function AdminEditorAccessPanels({
   projectId,
   locked,
   canOffer,
   currency,
-  references,
   data,
-}: Props) {
+  afterEditors,
+}: Omit<Props, "references"> & {
+  /** Rendered between the editors card and the access cards (the brief confirmation panel). */
+  afterEditors?: React.ReactNode;
+}) {
   return (
     <>
-      <AssetsCard projectId={projectId} locked={locked} data={data} />
-      <AssetAccessCard projectId={projectId} locked={locked} data={data} />
-      <EarlyAccessCard projectId={projectId} locked={locked} references={references} data={data} />
       <EditorsCard
         projectId={projectId}
         canOffer={canOffer}
@@ -82,10 +104,16 @@ export function AdminAccessPanels({
         currency={currency}
         data={data}
       />
+      {afterEditors}
+      <AssetAccessCard projectId={projectId} locked={locked} data={data} />
       <SharesCard projectId={projectId} locked={locked} data={data} />
-      <NotesCard projectId={projectId} data={data} />
     </>
   );
+}
+
+/** The admin-only project notes log (Activity page of the workspace). */
+export function AdminNotesPanel({ projectId, data }: Pick<Props, "projectId" | "data">) {
+  return <NotesCard projectId={projectId} data={data} />;
 }
 
 function AssetsCard({ projectId, locked, data }: Pick<Props, "projectId" | "locked" | "data">) {
@@ -152,7 +180,7 @@ function AssetAccessCard({
       </CardHeader>
       <CardContent className="grid gap-4">
         {data.assets.length === 0 ? (
-          <EmptyState title="No assets yet">Add assets above first.</EmptyState>
+          <EmptyState title="No assets yet">Add assets on the Brief page first.</EmptyState>
         ) : (
           <ul className="grid gap-4">
             {data.assets.map((a) => {

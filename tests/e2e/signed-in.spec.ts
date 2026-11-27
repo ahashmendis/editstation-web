@@ -188,7 +188,7 @@ test.describe("project terms (Phase 12A)", () => {
     // /admin may still be compiling under `next dev` while tests run in parallel.
     await expect(page).toHaveURL(/\/admin$/, { timeout: 30_000 });
 
-    await page.goto(`/admin/projects/${projectId}`);
+    await page.goto(`/admin/projects/${projectId}/pay`);
     await expect(page.getByRole("heading", { name: "No terms agreed yet" })).toBeVisible();
     await page.waitForLoadState("networkidle");
     await page.getByLabel("Client charge per extra round").fill("7777");
@@ -251,7 +251,7 @@ test.describe("client billing (Phase 12C)", () => {
     // /admin may still be compiling under `next dev` while tests run in parallel.
     await expect(page).toHaveURL(/\/admin$/, { timeout: 30_000 });
 
-    await page.goto(`/admin/projects/${projectId}`);
+    await page.goto(`/admin/projects/${projectId}/pay`);
     await expect(page.getByText("No client milestones yet")).toBeVisible();
     await page.waitForLoadState("networkidle");
     // Retried: the click can land before the form has hydrated; the database refuses nothing here.
@@ -309,7 +309,7 @@ test.describe("cancellation settlement (Phase 12D part 2)", () => {
     await page.getByRole("button", { name: "Verify", exact: true }).click();
     await expect(page).toHaveURL(/\/admin$/, { timeout: 30_000 });
 
-    await page.goto(`/admin/projects/${projectId}`);
+    await page.goto(`/admin/projects/${projectId}/pay`);
     await expect(page.getByText("Cancellation settlement")).toBeVisible();
     // 10% of the 5000 LKR agreed pay.
     const earned = page.getByLabel(/Editor earned, only to change the proposed 500 LKR/);
@@ -436,7 +436,7 @@ test.describe("open opportunities", () => {
       .fill(await freshTotp(admin.totpSecret, admin.enrolledStep));
     await page.getByRole("button", { name: "Verify", exact: true }).click();
     await expect(page).toHaveURL(/\/admin$/, { timeout: 30_000 });
-    await page.goto(`/admin/projects/${projectId}`);
+    await page.goto(`/admin/projects/${projectId}/editor`);
     await expect(page.getByText("Open opportunity", { exact: true })).toBeVisible({
       timeout: 30_000,
     });

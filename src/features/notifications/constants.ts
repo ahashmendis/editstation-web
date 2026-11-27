@@ -1,3 +1,4 @@
+import { projectSectionHref } from "@/features/projects/sections";
 import type { Database } from "@/lib/supabase/database.types";
 
 export type NotificationKind = Database["public"]["Enums"]["notification_kind"];
@@ -24,13 +25,16 @@ export function notificationHref(n: Pick<NotificationRow, "kind" | "entity_id">)
     case "application_new":
     case "applicant_response":
       return `/admin/applications/${n.entity_id}`;
+    // Admin project workspace (UX-1): each kind opens the section that holds its next action.
     case "counteroffer":
-    case "submission":
     case "asset_inaccessible":
+    case "interest_registered":
+      return projectSectionHref(n.entity_id, "editor");
+    case "submission":
+      return projectSectionHref(n.entity_id, "submissions");
     case "project_auto_held":
     case "adjustment_answered":
-    case "interest_registered":
-      return `/admin/projects/${n.entity_id}`;
+      return projectSectionHref(n.entity_id, "pay");
     case "application_decision":
     case "application_request":
       return "/apply";
