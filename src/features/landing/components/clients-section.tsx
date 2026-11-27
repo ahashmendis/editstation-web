@@ -23,6 +23,10 @@ const POINTS = [
     body: "See each project's status in plain language, with progress updates written by the studio.",
   },
   {
+    title: "Review the cut, moment by moment",
+    body: "Open a secure review link, play the video and leave a comment at the exact second. Every comment goes to the studio.",
+  },
+  {
     title: "See what is due and what is paid",
     body: "Payment milestones show the amount, the due date and where each payment stands.",
   },
@@ -31,14 +35,14 @@ const POINTS = [
 export function ClientsSection() {
   return (
     <section
-      id="clients"
-      aria-labelledby="clients-title"
+      id="for-clients"
+      aria-labelledby="for-clients-title"
       className={`${container} scroll-mt-20 py-20 lg:py-28`}
     >
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-16">
         <div className="grid content-start gap-5">
           <p className={eyebrow}>For clients</p>
-          <h2 id="clients-title" className={sectionTitle}>
+          <h2 id="for-clients-title" className={sectionTitle}>
             One contact. Every project in view.
           </h2>
           <p className={`${sectionLead} max-w-[48ch]`}>
