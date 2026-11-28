@@ -3,6 +3,41 @@
 Detailed implementation and verification history, newest first. Read only when you need the
 specifics of an earlier phase; `CURRENT_STATUS.md` is the session starting point.
 
+## 2026-11-28: UX overhaul phase UX-3 (client area)
+
+- **Uncommitted, pending owner review; local only.** Spec:
+  `docs/superpowers/specs/2026-11-27-ux-overhaul-design.md` (UX-3 only). No database, migration,
+  server action, authorisation or projection change; every client read is still a `client_*`
+  function.
+- Client project workspace: `/client/projects/[id]` is a layout (PageHeader with breadcrumbs, Back
+  to My projects, client status chip, "who moves next" chip, What happens next and at most one
+  button; SectionNav) and three pages: Overview (what is happening, latest update, deliverables,
+  payments summary), Updates (the published timeline) and Payments (this project's milestones,
+  bank details only once entered, button to all payments). Moved: the update timeline to Updates
+  (the latest one stays on Overview), the milestones to Payments. No review, files or requests
+  section: the client projection holds none (review stays on its own secure link). Reads shared
+  through `features/client-area/project-data.ts` (React `cache`, per request only).
+- `clientNextStep()` (`features/client-area/next-step.ts`, pure, unit-tested for every mapped
+  status and the edge cases) from the mapped status key and payment statuses only. Review
+  follow-up: a cancelled project never asks the client to pay (the 12D2 settlement leaves open
+  invoices unvoided and only records any amount owed; the studio confirms), and its open invoices
+  are left out of "Payments to make"; studio wording no longer promises updates or contact.
+- `/client` dashboard: "Your projects at a glance" ActionCards (`dashboard.ts`, pure, tested:
+  payments to make with a "due soon or overdue" hint, projects in progress, requests awaiting the
+  studio; no "since last visit" card, which would need storage), primary "Start a new project",
+  payments to make, projects in progress (RowCards) and recent updates (ActivityList).
+- Lists: `/client/projects` (RowCards with status, who moves next and the next step; In progress
+  and Finished groups; New project and My requests buttons), `/client/requests` (whole-row card to
+  the project once linked, plain card otherwise), `/client/payments` ("To pay" list, bank details,
+  by project with an "Open project payments" button). Client nav grouped (Projects, Requests,
+  Payments). Removed the now-unused `NewProjectActions` and `RequestStatusPill`.
+- Tests: unit (next step, dashboard helpers, sections, deliverable details);
+  `tests/e2e/client-area.spec.ts` extended (each section of the client's own project by URL and
+  tab with `aria-current`, the next-step button, client Y and drafts get not found on every
+  section, revoked client and admin redirected from a section, signed-out to `/client/sign-in`,
+  375px on the dashboard, every list and every section, and no editor name or email, the word
+  "editor", editor pay, "deadline" or the 2099 deadline on any client page).
+
 ## 2026-11-28: UX overhaul phase UX-2 (editor area)
 
 - **Uncommitted, pending owner review; local only.** Spec:

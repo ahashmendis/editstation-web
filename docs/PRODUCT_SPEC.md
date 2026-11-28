@@ -201,6 +201,39 @@ change, no client data, client prices, billing or internal notes.
   `/editor/opportunities`: cards keep their register / withdraw forms; the chosen editor gets an
   "Open project" button.
 
+## Client area (invited client users only) _(2026-11-17; navigation UX-3, 2026-11-28)_
+
+Rules: `docs/superpowers/specs/2026-11-17-client-area-design.md`. Every read goes through the
+`client_*` database functions (client-safe projections): never the editor, editor pay, internal
+notes, raw internal statuses, the project deadline, drafts or another client's data.
+
+- Navigation, grouped: **Projects** (Overview `/client`, My projects, New project), **Requests**
+  (My requests), **Payments**. The logo goes to `/client`. Actions are buttons; links only inside
+  text.
+- `/client`: a **Your projects at a glance** grid of cards with a count and one button each
+  (payments to make, with how many are due soon (within 14 days) or overdue, first when waiting; projects in
+  progress and requests awaiting the studio, which wait on the studio; empty cards dashed and
+  last, "Nothing waiting" in words), a primary **Start a new project** button, payments to make,
+  projects in progress and recent updates as whole-row targets. No "since your last visit"
+  figure (it would need new storage).
+- Project workspace `/client/projects/<id>`: a persistent header (breadcrumbs, Back to My
+  projects, title, client status chip, "Your move" / "Waiting on the studio" / "Nothing to do",
+  **What happens next** in plain words and at most one button, which only navigates) and section
+  tabs that are real routes: Overview (what is happening, latest update, deliverables, payments
+  summary), `/updates` (the published timeline, newest first) and `/payments` (this project's
+  payments with amount, due date and status in words; the studio's bank details only once
+  entered). No files or requests section (the client projection has none).
+- The next step (`clientNextStep`, `features/client-area/next-step.ts`, pure) uses only the
+  mapped status key and payment statuses: a cancelled project never asks the client to pay (the
+  studio settles it and confirms any payment details; "Start another project"); otherwise a
+  payment awaiting the client first ("See payment details", also on hold or completed with a
+  balance due), then on hold, then a completed project ("Start another project"), then a payment
+  being confirmed, then the studio's stage (no button). Payments of a cancelled project are not
+  counted as payments to make; its Payments section still lists them.
+- `/client/projects` (In progress and Finished groups), `/client/requests` and
+  `/client/payments` (a "To pay" list first, then by project) use whole-row cards with status
+  chips; "New project" stays a primary button wherever projects are listed.
+
 ## Excluded from MVP
 
 Client portal/accounts/dashboard · public marketplace · open bidding · automatic inquiry-to-project

@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  activateEditor,
   createAdminWithTotp,
+  createConfirmedUser,
   createClientProject,
   createDraftClientProject,
   createE2eClient,
@@ -44,6 +46,20 @@ async function clientSignIn(page: Page, email: string) {
   await expect(page).toHaveURL(/\/client$/, { timeout: 30_000 });
 }
 
+/**
+ * Nothing internal ever reaches a client page: no editor (name, email, the word), no editor pay,
+ * no deadline (the project's deadline is 31 Dec 2099 and is hidden by decision).
+ */
+async function expectNoInternalData(page: Page, editorName: string, editorEmail: string) {
+  const text = await page.locator("body").innerText();
+  expect(text).not.toContain(editorName);
+  expect(text).not.toContain(editorEmail);
+  expect(text).not.toMatch(/\beditors?\b/i);
+  expect(text).not.toMatch(/deadline/i);
+  expect(text).not.toContain("2099");
+  expect(text).not.toContain("7,777");
+}
+
 async function noHorizontalScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
@@ -54,7 +70,7 @@ test.describe("client area (C1)", () => {
   test("admin invites; the client signs in by code and sees only their own projects and payments", async ({
     browser,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(300_000);
     const admin = await createAdminWithTotp();
     const suffix = Date.now();
     const clientX = createE2eClient(`E2E Client X ${suffix}`);
@@ -67,6 +83,32 @@ test.describe("client area (C1)", () => {
     const titleDraft = `E2E project client X draft ${suffix}`;
     const projectDraft = createDraftClientProject(clientX, titleDraft);
     const emailY = await inviteClientUserDirect(admin.id, clientY, "client-y");
+    // An editor with an offer (pay 7,777) on client X's project: never shown to the client. The
+    // deposit is invoiced through the real admin function, so a payment waits for the client.
+    const editor = await createConfirmedUser("editor");
+    activateEditor(editor.id);
+    const editorName = `E2E Editor Zed ${suffix}`;
+    sql(`
+      update public.profiles set full_name = ${lit(editorName)} where id = ${lit(editor.id)};
+      begin;
+      select set_config('request.jwt.claims',
+        json_build_object('sub', ${lit(admin.id)}, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+      set local role authenticated;
+      select public.admin_grant_project_access(${lit(projectX)}, array[${lit(editor.id)}]::uuid[], 'invited');
+      select public.admin_make_offer(${lit(projectX)}, ${lit(editor.id)}, 7777);
+      commit;
+    `);
+    const depositX = sql(
+      `select id from public.client_milestones where project_id = ${lit(projectX)} and seq = 1 and voided_at is null;`,
+    );
+    sql(`
+      begin;
+      select set_config('request.jwt.claims',
+        json_build_object('sub', ${lit(admin.id)}, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+      set local role authenticated;
+      select public.admin_issue_client_invoice(${lit(depositX)});
+      commit;
+    `);
 
     // Admin invites the client X user on the client record and publishes an update.
     const emailX = uniqueEmail("client-x");
@@ -94,13 +136,39 @@ test.describe("client area (C1)", () => {
         timeout: 5_000,
       });
     }).toPass({ timeout: 30_000 });
+    // A non-client (the admin) never gets into the client area, not even a project section.
+    await adminPage.goto(`/client/projects/${projectX}/payments`);
+    await expect(adminPage).toHaveURL(/\/admin$/, { timeout: 30_000 });
     await adminContext.close();
+
+    // Signed-out visitors go to the client sign-in, from any client page.
+    const anonContext = await browser.newContext();
+    const anonPage = await anonContext.newPage();
+    for (const path of ["/client", `/client/projects/${projectX}/updates`]) {
+      await anonPage.goto(path);
+      await expect(anonPage).toHaveURL(/\/client\/sign-in(\?|$)/);
+    }
+    await anonContext.close();
 
     // Client X: code sign-in, own project and payments only.
     const xContext = await browser.newContext();
     const xPage = await xContext.newPage();
     await clientSignIn(xPage, emailX);
-    await expect(xPage.getByRole("link", { name: titleX })).toBeVisible();
+    await expect(xPage.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+    await expect(xPage.getByRole("link", { name: titleX }).first()).toBeVisible();
+    // Dashboard (UX-3): the invoiced deposit is the client's one waiting card.
+    await expect(xPage.getByRole("link", { name: "Start a new project" })).toBeVisible();
+    const payCard = xPage.getByRole("region", { name: "1 Payments to make" });
+    await expect(payCard.getByText("Needs action")).toBeVisible();
+    await expect(payCard.getByText("1 due soon or overdue")).toBeVisible();
+    await expect(xPage.getByRole("region", { name: "1 Projects in progress" })).toBeVisible();
+    await expect(
+      xPage
+        .getByRole("region", { name: "0 Requests awaiting the studio" })
+        .getByText("Nothing waiting"),
+    ).toBeVisible();
+    await expect(xPage.getByRole("list", { name: "Recent updates" })).toContainText(titleX);
+    await expectNoInternalData(xPage, editorName, editor.email);
     await expect(xPage.getByText(titleY)).toHaveCount(0);
     await expect(xPage.getByText(titleDraft)).toHaveCount(0);
     await expect(
@@ -110,28 +178,73 @@ test.describe("client area (C1)", () => {
     await expect(xPage.locator('a[href^="/editor"], a[href^="/admin"]')).toHaveCount(0);
 
     await xPage.goto(`/client/projects/${projectX}`);
-    await expect(xPage.getByRole("heading", { name: titleX })).toBeVisible();
+    await expect(xPage.getByRole("heading", { level: 1, name: titleX })).toBeVisible();
     await expect(xPage.getByText("Planning").first()).toBeVisible();
     await expect(xPage.getByText("E2E rough cut is underway.")).toBeVisible();
     await expect(xPage.getByText("Main film")).toBeVisible();
-    await expect(xPage.getByText("25,000.00 LKR").first()).toBeVisible();
-    // No deadline is shown to clients in C1 (the project's deadline is 31 Dec 2099).
+    const sections = xPage.getByRole("navigation", { name: "Project sections" });
+    await expect(sections.getByRole("link", { name: "Overview" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    // What happens next: the waiting deposit, with one button to this project's payments.
+    await expect(xPage.getByTestId("client-next-step")).toHaveText(/A payment is waiting for you/);
+    await expect(xPage.getByText("Your move")).toBeVisible();
+    // No deadline is shown to clients (the project's deadline is 31 Dec 2099).
     await expect(xPage.getByText("2099")).toHaveCount(0);
+    await expectNoInternalData(xPage, editorName, editor.email);
+
+    await xPage.getByRole("link", { name: "See payment details" }).click();
+    await expect(xPage).toHaveURL(new RegExp(`/client/projects/${projectX}/payments$`), {
+      timeout: 30_000,
+    });
+    await expect(sections.getByRole("link", { name: "Payments" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(xPage.getByText("25,000.00 LKR").first()).toBeVisible();
+    await expect(xPage.getByText("Awaiting payment").first()).toBeVisible();
+    await expectNoInternalData(xPage, editorName, editor.email);
+
+    await sections.getByRole("link", { name: "Updates" }).click();
+    await expect(xPage).toHaveURL(new RegExp(`/client/projects/${projectX}/updates$`), {
+      timeout: 30_000,
+    });
+    await expect(xPage.getByRole("heading", { level: 1, name: titleX })).toBeVisible();
+    await expect(
+      xPage
+        .getByRole("list", { name: "Updates, newest first" })
+        .getByText("E2E rough cut is underway."),
+    ).toBeVisible();
+    await expectNoInternalData(xPage, editorName, editor.email);
 
     await xPage.goto("/client/projects");
     await expect(xPage.getByRole("link", { name: titleX })).toBeVisible();
     await expect(xPage.getByText(titleDraft)).toHaveCount(0);
-    await xPage.goto(`/client/projects/${projectDraft}`);
-    await expect(xPage.getByRole("heading", { name: /not found/i })).toBeVisible();
+    await expect(xPage.getByRole("main").getByRole("link", { name: "New project" })).toBeVisible();
+    await expectNoInternalData(xPage, editorName, editor.email);
+    for (const section of ["", "/updates", "/payments"]) {
+      await xPage.goto(`/client/projects/${projectDraft}${section}`);
+      await expect(xPage.getByRole("heading", { name: /not found/i })).toBeVisible();
+      await expect(xPage.getByText(titleDraft)).toHaveCount(0);
+    }
 
     await xPage.goto("/client/payments");
-    await expect(xPage.getByRole("link", { name: titleX })).toBeVisible();
+    await expect(xPage.getByRole("link", { name: titleX }).first()).toBeVisible();
+    await expect(xPage.getByRole("heading", { name: "To pay (1)" })).toBeVisible();
     await expect(xPage.getByText("15,000.00 LKR")).toHaveCount(0);
+    await expectNoInternalData(xPage, editorName, editor.email);
 
-    // Client X cannot open client Y's project, and other areas send them home.
-    await xPage.goto(`/client/projects/${projectY}`);
-    await expect(xPage.getByText(titleY)).toHaveCount(0);
-    await expect(xPage.getByRole("heading", { name: /not found|couldn.t find/i })).toBeVisible();
+    await xPage.goto("/client/requests");
+    await expect(xPage.getByRole("heading", { level: 1, name: "My requests" })).toBeVisible();
+    await expectNoInternalData(xPage, editorName, editor.email);
+
+    // Client X cannot open client Y's project (no section of it), and other areas send them home.
+    for (const section of ["", "/updates", "/payments"]) {
+      await xPage.goto(`/client/projects/${projectY}${section}`);
+      await expect(xPage.getByText(titleY)).toHaveCount(0);
+      await expect(xPage.getByRole("heading", { name: /not found|couldn.t find/i })).toBeVisible();
+    }
     for (const path of ["/editor", "/apply", "/admin"]) {
       await xPage.goto(path);
       await expect(xPage).toHaveURL(/\/client$/);
@@ -142,8 +255,11 @@ test.describe("client area (C1)", () => {
     for (const path of [
       "/client",
       "/client/projects",
-      `/client/projects/${projectX}`,
+      "/client/requests",
       "/client/payments",
+      `/client/projects/${projectX}`,
+      `/client/projects/${projectX}/updates`,
+      `/client/projects/${projectX}/payments`,
     ]) {
       await xPage.goto(path);
       await expect(xPage.getByRole("heading").first()).toBeVisible();
@@ -155,7 +271,7 @@ test.describe("client area (C1)", () => {
     const yContext = await browser.newContext();
     const yPage = await yContext.newPage();
     await clientSignIn(yPage, emailY);
-    await expect(yPage.getByRole("link", { name: titleY })).toBeVisible();
+    await expect(yPage.getByRole("link", { name: titleY }).first()).toBeVisible();
     await expect(yPage.getByText(titleX)).toHaveCount(0);
     await yPage.goto(`/client/projects/${projectX}`);
     await expect(yPage.getByText(titleX)).toHaveCount(0);
@@ -166,9 +282,11 @@ test.describe("client area (C1)", () => {
 
     // Revocation applies on the next request.
     revokeClientUserDirect(admin.id, emailX);
-    await xPage.goto("/client/projects");
-    await expect(xPage).toHaveURL(/\/client\/access-ended$/);
-    await expect(xPage.getByText(titleX)).toHaveCount(0);
+    for (const path of ["/client/projects", `/client/projects/${projectX}/payments`]) {
+      await xPage.goto(path);
+      await expect(xPage).toHaveURL(/\/client\/access-ended$/);
+      await expect(xPage.getByText(titleX)).toHaveCount(0);
+    }
     await xContext.close();
   });
 
@@ -188,7 +306,7 @@ test.describe("client area (C1)", () => {
     const cContext = await browser.newContext();
     const cPage = await cContext.newPage();
     await clientSignIn(cPage, email);
-    await cPage.getByRole("main").getByRole("link", { name: "New project" }).click();
+    await cPage.getByRole("main").getByRole("link", { name: "Start a new project" }).click();
     await expect(cPage).toHaveURL(/\/client\/projects\/new$/, { timeout: 30_000 });
     await cPage.waitForLoadState("networkidle");
     await expect(cPage.getByLabel("Type of editing")).toBeVisible({ timeout: 30_000 });

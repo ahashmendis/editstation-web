@@ -5,6 +5,7 @@ import {
   PAYMENT_STATUS_KEYS,
   REQUEST_STATUS_KEYS,
   clientStatus,
+  deliverableDetails,
   formatAmount,
   formatDay,
   isClosedStatus,
@@ -96,5 +97,23 @@ describe("request status labels", () => {
       expect(label).not.toMatch(/spam|declined|contacted|converted/);
     }
     expect(requestStatus("spam").label).toBe("Received");
+  });
+});
+
+describe("deliverableDetails", () => {
+  const none = { format: null, resolution: null, aspect_ratio: null, duration_seconds: null };
+  it("joins what is specified", () => {
+    expect(
+      deliverableDetails({
+        format: "MP4",
+        resolution: "1080p",
+        aspect_ratio: "16:9",
+        duration_seconds: 125,
+      }),
+    ).toBe("MP4 · 1080p · 16:9 · 2 min 5 s");
+    expect(deliverableDetails({ ...none, duration_seconds: 45 })).toBe("45 s");
+  });
+  it("is empty when nothing is specified", () => {
+    expect(deliverableDetails(none)).toBe("");
   });
 });

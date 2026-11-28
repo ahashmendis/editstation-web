@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { StatusPill } from "@/components/status-pill";
 import { buttonVariants } from "@/components/ui/button";
+import { StatusChip } from "@/components/workspace/status-chip";
+import { cn } from "@/lib/utils";
 
 import {
   clientStatus,
@@ -11,6 +13,7 @@ import {
   paymentStatus,
   requestStatus,
 } from "../constants";
+import { STEP_OWNER_LABEL, type ClientNextStep, type ClientStepOwner } from "../next-step";
 import type { ClientMilestone } from "../schemas";
 
 /** Client-facing project status: words plus a dot (never colour alone). */
@@ -19,10 +22,48 @@ export function ClientStatusPill({ status }: { status: string }) {
   return <StatusPill tone={s.tone}>{s.label}</StatusPill>;
 }
 
-/** Client-facing status of a project request. */
-export function RequestStatusPill({ status }: { status: string }) {
+/** Client-facing project status as a workspace chip (icon shape plus words). */
+export function ClientStatusChip({ status }: { status: string }) {
+  const s = clientStatus(status);
+  return <StatusChip tone={s.tone}>{s.label}</StatusChip>;
+}
+
+/** Client-facing status of a project request, as a workspace chip. */
+export function RequestStatusChip({ status }: { status: string }) {
   const s = requestStatus(status);
-  return <StatusPill tone={s.tone}>{s.label}</StatusPill>;
+  return <StatusChip tone={s.tone}>{s.label}</StatusChip>;
+}
+
+/** Who moves next on a project ("Your move" / "Waiting on the studio" / "Nothing to do"). */
+export function ClientStepChip({ by }: { by: ClientStepOwner }) {
+  const tone = by === "you" ? "warning" : by === "studio" ? "info" : "neutral";
+  return <StatusChip tone={tone}>{STEP_OWNER_LABEL[by]}</StatusChip>;
+}
+
+/**
+ * The client's one next-step button (it only navigates). Primary when the client has something to
+ * do; outline for "Start another project". Nothing when the studio moves next.
+ */
+export function ClientNextStepButton({
+  step,
+  className,
+}: {
+  step: ClientNextStep;
+  className?: string;
+}) {
+  if (!step.action) return null;
+  return (
+    <Link
+      href={step.action.href}
+      className={cn(
+        buttonVariants({ variant: step.by === "you" ? "default" : "outline" }),
+        "min-h-11 sm:min-h-9",
+        className,
+      )}
+    >
+      {step.action.label}
+    </Link>
+  );
 }
 
 export function PaymentStatusPill({ status }: { status: string }) {
@@ -70,25 +111,6 @@ export function BankDetailsPanel({ details }: { details: string }) {
       <pre className="bg-muted rounded-md p-3 font-sans text-sm break-words whitespace-pre-wrap">
         {details}
       </pre>
-    </div>
-  );
-}
-
-/** "New project" (and optionally "My requests") buttons for client page headers and empty states. */
-export function NewProjectActions({ withRequests = true }: { withRequests?: boolean }) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      <Link href="/client/projects/new" className={buttonVariants({ size: "sm" })}>
-        New project
-      </Link>
-      {withRequests ? (
-        <Link
-          href="/client/requests"
-          className={buttonVariants({ size: "sm", variant: "outline" })}
-        >
-          My requests
-        </Link>
-      ) : null}
     </div>
   );
 }

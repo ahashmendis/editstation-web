@@ -165,3 +165,19 @@ export function formatDay(date: string | null): string | null {
     timeZone: "UTC",
   }).format(d);
 }
+
+/** "MP4 · 1080p · 16:9 · 2 min 5 s" for a deliverable ("" when nothing is specified). */
+export function deliverableDetails(d: {
+  format: string | null;
+  resolution: string | null;
+  aspect_ratio: string | null;
+  duration_seconds: number | null;
+}): string {
+  const parts = [d.format, d.resolution, d.aspect_ratio];
+  if (d.duration_seconds !== null) {
+    const m = Math.floor(d.duration_seconds / 60);
+    const s = d.duration_seconds % 60;
+    parts.push(m > 0 ? `${m} min ${s} s` : `${s} s`);
+  }
+  return parts.filter(Boolean).join(" · ");
+}

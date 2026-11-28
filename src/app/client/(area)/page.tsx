@@ -1,21 +1,43 @@
+import { FolderKanban, Inbox, Receipt, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { AreaShell, Loading } from "@/components/auth-shell";
-import { EmptyState } from "@/components/empty-state";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Loading } from "@/components/auth-shell";
+import { buttonVariants } from "@/components/ui/button";
+import { ActionCard } from "@/components/workspace/action-card";
+import { ActivityList } from "@/components/workspace/activity-list";
+import { WorkspaceEmptyState } from "@/components/workspace/empty-state";
+import { PageHeader } from "@/components/workspace/page-header";
+import { RowCard } from "@/components/workspace/row-card";
+import { formatDateTime } from "@/features/applications/components/status-badge";
+import { ClientStatusChip } from "@/features/client-area/components/client-ui";
 import {
-  formatAmount,
-  formatDay,
-  isClosedStatus,
-  isPaymentDue,
-} from "@/features/client-area/constants";
-import { ClientStatusPill, NewProjectActions } from "@/features/client-area/components/client-ui";
-import { getClientPaymentInfo, listClientProjects } from "@/features/client-area/queries";
+  cancelledProjectIds,
+  clientDashboardCards,
+  paymentsToMake,
+  paymentToMakeItem,
+  recentlyUpdated,
+  splitProjects,
+  studioToday,
+  type ClientCard,
+} from "@/features/client-area/dashboard";
+import {
+  getClientPaymentInfo,
+  listClientProjects,
+  listClientRequests,
+} from "@/features/client-area/queries";
+import { CLIENT_NEW_PROJECT_HREF, clientProjectHref } from "@/features/client-area/sections";
 import { requireClient } from "@/lib/auth/access";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Overview · Client · EDITSTATION" };
+
+const ICON: Record<ClientCard["key"], LucideIcon> = {
+  payments: Receipt,
+  projects: FolderKanban,
+  requests: Inbox,
+};
 
 export default function ClientOverviewPage() {
   return (
@@ -25,97 +47,118 @@ export default function ClientOverviewPage() {
   );
 }
 
+// Client dashboard (UX-3): what needs the client, at a glance. Every figure comes from the
+// client_* functions (client-safe projections); nothing is stored, so there is no "since your last
+// visit" figure.
 async function Overview() {
   await requireClient();
-  const [projects, payments] = await Promise.all([listClientProjects(), getClientPaymentInfo()]);
-  const active = projects.filter((p) => !isClosedStatus(p.client_status));
-  const due = payments.projects.flatMap((p) =>
-    p.milestones
-      .filter((m) => isPaymentDue(m.payment_status))
-      .map((m) => ({ ...m, title: p.title })),
-  );
+  const [projects, payments, requests] = await Promise.all([
+    listClientProjects(),
+    getClientPaymentInfo(),
+    listClientRequests(),
+  ]);
+  const cards = clientDashboardCards({ projects, payments, requests, today: studioToday() });
+  const toPay = paymentsToMake(payments, cancelledProjectIds(projects));
+  const { inProgress } = splitProjects(projects);
+  const updated = recentlyUpdated(projects);
 
   return (
-    <AreaShell
-      title="Overview"
-      subtitle="Your projects with the studio at a glance."
-      actions={<NewProjectActions />}
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardDescription>Active projects</CardDescription>
-            <CardTitle className="text-3xl tabular-nums">{active.length}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardDescription>Payments awaiting</CardDescription>
-            <CardTitle className="text-3xl tabular-nums">{due.length}</CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
+    <main className="mx-auto grid w-full max-w-4xl min-w-0 gap-8 px-4 py-10">
+      <PageHeader
+        title="Overview"
+        subtitle="Your projects with the studio at a glance."
+        primaryAction={
+          <Link
+            href={CLIENT_NEW_PROJECT_HREF}
+            className={cn(buttonVariants({ size: "lg" }), "min-h-11 w-full sm:w-auto")}
+          >
+            Start a new project
+          </Link>
+        }
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Projects in progress</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {active.length === 0 ? (
-            <EmptyState
-              title="No projects in progress"
-              action={
-                <Link href="/client/projects" className="text-sm underline">
-                  See all projects
-                </Link>
-              }
-            >
-              When the studio starts a project for you, it appears here. To ask for a new one, use
-              New project.
-            </EmptyState>
-          ) : (
-            <ul className="divide-y">
-              {active.map((p) => (
-                <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <Link
-                    href={`/client/projects/${p.id}`}
-                    className="min-w-0 text-sm font-medium break-words underline-offset-4 hover:underline"
-                  >
-                    {p.title}
-                  </Link>
-                  <ClientStatusPill status={p.client_status} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+      <section aria-labelledby="glance" className="grid gap-3">
+        <h2 id="glance" className="text-lg font-semibold">
+          Your projects at a glance
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {cards.map((c) => {
+            const Icon = ICON[c.key];
+            return (
+              <ActionCard
+                key={c.key}
+                count={c.count}
+                label={c.label}
+                hint={c.hint}
+                href={c.href}
+                actionLabel={c.actionLabel}
+                owner={c.owner}
+                icon={<Icon />}
+              />
+            );
+          })}
+        </div>
+      </section>
 
-      {due.length > 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Payments awaiting</CardTitle>
-            <CardDescription>
-              <Link href="/client/payments" className="underline">
-                See all payments
-              </Link>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="divide-y">
-              {due.map((m) => (
-                <li key={m.id} className="grid gap-0.5 py-3 text-sm">
-                  <span className="font-medium break-words">{m.title}</span>
-                  <span className="text-muted-foreground tabular-nums">
-                    {formatAmount(m.amount, m.currency)}
-                    {m.due_date ? ` · due ${formatDay(m.due_date)}` : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+      {toPay.length > 0 ? (
+        <section aria-labelledby="to-pay" className="grid gap-3">
+          <h2 id="to-pay" className="text-lg font-semibold">
+            Payments to make
+          </h2>
+          <ActivityList label="Payments to make" items={toPay.map(paymentToMakeItem)} />
+        </section>
       ) : null}
-    </AreaShell>
+
+      <section aria-labelledby="in-progress" className="grid gap-3">
+        <h2 id="in-progress" className="text-lg font-semibold">
+          Projects in progress
+        </h2>
+        {inProgress.length === 0 ? (
+          <WorkspaceEmptyState
+            title="No projects in progress"
+            action={{ href: "/client/projects", label: "See all projects" }}
+          >
+            When the studio starts a project for you, it appears here. To ask for a new one, use
+            Start a new project.
+          </WorkspaceEmptyState>
+        ) : (
+          <ul className="grid gap-3">
+            {inProgress.map((p) => (
+              <li key={p.id}>
+                <RowCard
+                  href={clientProjectHref(p.id)}
+                  title={p.title}
+                  meta={
+                    p.last_update_at
+                      ? `Last update ${formatDateTime(p.last_update_at)}`
+                      : "No updates yet"
+                  }
+                  chips={<ClientStatusChip status={p.client_status} />}
+                  actionLabel="Open project"
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {updated.length > 0 ? (
+        <section aria-labelledby="recent-updates" className="grid gap-3">
+          <h2 id="recent-updates" className="text-lg font-semibold">
+            Recent updates
+          </h2>
+          <ActivityList
+            label="Recent updates"
+            items={updated.map((p) => ({
+              id: p.id,
+              label: p.title,
+              meta: "Latest update from the studio",
+              time: formatDateTime(p.last_update_at),
+              href: clientProjectHref(p.id, "updates"),
+            }))}
+          />
+        </section>
+      ) : null}
+    </main>
   );
 }

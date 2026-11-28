@@ -161,6 +161,19 @@ Added in UX-2 (editor area, 2026-11-28):
   checklist", owned by the studio and in no "your move" queue. Every dashboard card's count equals
   the rows of the list its button opens.
 
+Added in UX-3 (client area, 2026-11-28), reusing the shared blocks unchanged:
+
+- Client project workspace: the same `PageHeader` + `SectionNav` pattern (Overview, Updates,
+  Payments). The header's action slot holds **What happens next** (plain words) and at most one
+  button from `clientNextStep`: primary when the client has something to do ("See payment
+  details"), outline for "Start another project", none while the studio moves next.
+- `ClientStatusChip`, `RequestStatusChip` and `ClientStepChip` ("Your move" / "Waiting on the
+  studio" / "Nothing to do") in `features/client-area/components/client-ui.tsx` are `StatusChip`s
+  with the client wording.
+- Client dashboard cards use `ActionCard` (`owner="studio"` for projects in progress and requests
+  awaiting the studio); lists use `RowCard` and `ActivityList`. A request that has not become a
+  project is a plain card without a button (nothing to open).
+
 ## 7. React Bits (optional, public site only)
 
 At most two or three selected effects on the home page hero (for example a subtle text or background
