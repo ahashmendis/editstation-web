@@ -164,6 +164,43 @@ to the user's own dashboard (`/admin`, `/editor`, `/apply`), not the public site
 All of it reads existing tables through the editor's RLS and `editor_list_payments`; no schema
 change, no client data, client prices, billing or internal notes.
 
+**Navigation (UX-2, 2026-11-28, pending owner review; supersedes the `?tab=` bullets above):**
+
+- `/editor/projects/[id]` is a workspace with a persistent header (breadcrumbs, Back to My
+  projects, title, stage chip, a "Your move" / "Waiting on the studio" chip and the **next step**
+  as the primary button, which only opens the section that holds the action) and section tabs that
+  are real routes: Overview (`/editor/projects/<id>`: offer or assignment, reply to an offer,
+  offers and replies, summary and deliverables), `/brief` (start checklist: interpretation,
+  confirm the brief, Start work; the full brief once confirmed), `/submissions` (submit work or a
+  revised version, versions and outcomes), `/feedback` (change requests with Acknowledge / Start,
+  and extra pay offers tied to a change request), `/files` (assets with "I can open this" /
+  report, and references), `/pay` (editor-safe terms summary, extra pay offers to accept or
+  decline, the editor's own pay milestones on this project) and `/activity`. Old
+  `?tab=<name>` links redirect to the matching route; a link without `tab` still opens Overview.
+- The next step (`editorNextStep`, `features/workspace/next-step.ts`) follows the real gates:
+  reply to an offer (only while the project is open), counteroffer / confirmation waiting on the
+  studio, interpretation to send or under review, pay or deadline not set, confirm (or re-confirm)
+  the brief, waiting for the client deposit, Start work, submit work, submission in review,
+  acknowledge / start / resubmit a change request (or wait while it needs extra pay, a scope
+  approval or a classification), approved, completed, on hold, cancelled, closed offer, and any
+  extra pay offer waiting for an answer first.
+- `/editor`: a **What to do next** grid of cards with a count and one button each (offers waiting
+  for my reply, briefs to confirm, work to submit, change requests to act on, extra pay offers,
+  unread notifications; then change requests waiting on the studio (extra pay or scope approval
+  first, or a review being discussed), submissions in review and pay milestones to follow, which
+  wait on the studio). A waiting extra pay offer is the project's next-step button but never hides
+  the project's other pending work from these counts and filters. Cards with my work waiting come first, studio-owned ones next, empty ones last (dashed,
+  "Nothing waiting" in words). Then invitations (whole-row "View opportunity"), active projects,
+  confirmed deadlines, open change requests, recent submissions, outstanding pay and recent
+  notifications, each row one whole-row target to the right section.
+- `/editor/projects`: each row is one clickable card (stage, who moves next, next step, deadline,
+  last activity, latest submission, change requests, own pay status, "Open project"); new filters
+  "Offers to answer", "Briefs to confirm", "Work to submit", "Change requests to act on" and
+  "Change requests waiting on the studio" match the dashboard cards exactly.
+- `/editor/feedback`: each request is a whole-row target to the project's Feedback section.
+  `/editor/opportunities`: cards keep their register / withdraw forms; the chosen editor gets an
+  "Open project" button.
+
 ## Excluded from MVP
 
 Client portal/accounts/dashboard · public marketplace · open bidding · automatic inquiry-to-project

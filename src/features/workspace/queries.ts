@@ -85,7 +85,9 @@ export async function getEditorWorkspace(): Promise<EditorWorkspace> {
   const assignmentRows = check(
     await supabase
       .from("assignments")
-      .select("id, project_id, status, created_at, confirmed_at")
+      // agreed_*: the editor's own agreed pay (as on the project page), only to know the start
+      // gate's "pay agreed" condition; never shown on the lists.
+      .select("id, project_id, status, created_at, confirmed_at, agreed_amount, agreed_currency")
       .order("created_at", { ascending: false })
       .order("id")
       .limit(ASSIGNMENT_LIMIT),
@@ -199,6 +201,12 @@ export async function getEditorWorkspace(): Promise<EditorWorkspace> {
       latestSubmission: top ? { version: top.version, outcome: top.outcome } : null,
       revisionCount: revs.length,
       payment: paymentMilestone(payments.filter((x) => x.projectId === p.id)),
+      assignmentId: a.id,
+      assignmentStatus: a.status,
+      openRevision: open ? { id: open.id, status: open.status } : null,
+      pendingSubmission: subs.some((s) => s.outcome === null),
+      agreed: a.agreed_amount !== null && a.agreed_currency !== null,
+      projectDeadline: p.deadline,
     });
   }
 

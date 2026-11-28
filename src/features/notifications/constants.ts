@@ -1,4 +1,5 @@
 import { projectSectionHref } from "@/features/projects/sections";
+import { editorProjectHref } from "@/features/workspace/sections";
 import type { Database } from "@/lib/supabase/database.types";
 
 export type NotificationKind = Database["public"]["Enums"]["notification_kind"];
@@ -38,12 +39,16 @@ export function notificationHref(n: Pick<NotificationRow, "kind" | "entity_id">)
     case "application_decision":
     case "application_request":
       return "/apply";
+    // Editor project workspace (UX-2): each kind opens the section that holds its next action.
     case "invitation":
-    case "assignment_confirmed":
-    case "revision_requested":
-    // The chosen editor answers the offer on the project page.
+    // The chosen editor answers the offer on the project's overview.
     case "opportunity_selected":
-      return `/editor/projects/${n.entity_id}`;
+      return editorProjectHref(n.entity_id);
+    // Confirmed: the start checklist (confirm the brief) is on the Brief section.
+    case "assignment_confirmed":
+      return editorProjectHref(n.entity_id, "brief");
+    case "revision_requested":
+      return editorProjectHref(n.entity_id, "feedback");
     // Not chosen: the entity is the opportunity, which the editor sees only on this page.
     case "opportunity_not_selected":
       return "/editor/opportunities";

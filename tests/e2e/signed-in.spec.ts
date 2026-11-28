@@ -92,7 +92,8 @@ test.describe("active editors", () => {
     const page = await context.newPage();
     await signIn(page, editorA);
     await expect(page).toHaveURL(/\/editor$/);
-    await expect(page.getByRole("link", { name: titleA })).toBeVisible();
+    // The dashboard streams its per-request reads; allow for a loaded parallel run.
+    await expect(page.getByRole("link", { name: titleA })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(titleB)).toHaveCount(0);
     // The logo leads to the editor's own dashboard, not the public site.
     await expect(page.getByRole("link", { name: "EDITSTATION dashboard" }).first()).toHaveAttribute(
@@ -101,9 +102,12 @@ test.describe("active editors", () => {
     );
 
     // Workspace: My projects lists only the editor's own offer, with its stage in words.
+    // (UX-2: each row is one link with its stage, who moves next and the next step in words.)
     await page.goto("/editor/projects?filter=awaiting_acceptance");
-    await expect(page.getByRole("link", { name: titleA })).toBeVisible();
-    await expect(page.getByText("You: Reply to the offer")).toBeVisible();
+    const rowA = page.getByRole("link", { name: new RegExp(titleA) });
+    await expect(rowA).toBeVisible();
+    await expect(rowA).toContainText("Next step: Reply to the offer");
+    await expect(rowA).toContainText("Your move");
     await expect(page.getByText(titleB)).toHaveCount(0);
     await page.goto(`/editor/projects?q=${encodeURIComponent(titleB)}`);
     await expect(page.getByText("No projects match")).toBeVisible();
@@ -115,13 +119,15 @@ test.describe("active editors", () => {
     ).toBe(true);
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // Project tabs: an old link opens Overview; Activity shows the offer without its amount.
+    // Project sections (UX-2 routes): an old link opens Overview; an old ?tab= link redirects to
+    // its route; Activity shows the offer without its amount.
     await page.goto(`/editor/projects/${projectA}`);
     await expect(page.getByRole("link", { name: "Overview" })).toHaveAttribute(
       "aria-current",
       "page",
     );
     await page.goto(`/editor/projects/${projectA}?tab=activity`);
+    await expect(page).toHaveURL(new RegExp(`/editor/projects/${projectA}/activity$`));
     await expect(page.getByText("The studio made an offer")).toBeVisible();
     await page.goto("/editor/feedback");
     await expect(page.getByText("No change requests")).toBeVisible();
@@ -210,7 +216,8 @@ test.describe("project terms (Phase 12A)", () => {
     const editorContext = await browser.newContext();
     const editorPage = await editorContext.newPage();
     await signIn(editorPage, editor);
-    await editorPage.goto(`/editor/projects/${projectId}`);
+    // UX-2: the terms summary lives on the project's Pay section.
+    await editorPage.goto(`/editor/projects/${projectId}/pay`);
     await expect(editorPage.getByText("Agreed terms, version 1.")).toBeVisible();
     await expect(editorPage.getByText("Included client revision rounds")).toBeVisible();
     await expect(editorPage.getByText("50% / 50% of your agreed pay")).toBeVisible();
@@ -234,7 +241,13 @@ test.describe("client billing (Phase 12C)", () => {
     const editorContext = await browser.newContext();
     const editorPage = await editorContext.newPage();
     await signIn(editorPage, editor);
+    // UX-2: the overview's next step opens the Brief section, where the start checklist is.
     await editorPage.goto(`/editor/projects/${projectId}`);
+    await expect(
+      editorPage.getByRole("link", { name: "View the start checklist" }),
+    ).toHaveAttribute("href", `/editor/projects/${projectId}/brief`);
+    await expect(editorPage.getByText("86420")).toHaveCount(0);
+    await editorPage.goto(`/editor/projects/${projectId}/brief`);
     await expect(editorPage.getByText("Waiting for the client deposit").first()).toBeVisible();
     await expect(editorPage.getByText("86420")).toHaveCount(0);
     await expect(editorPage.getByText("43210")).toHaveCount(0);
@@ -279,6 +292,11 @@ test.describe("client billing (Phase 12C)", () => {
     await editorPage.reload();
     await expect(editorPage.getByText("Ready to start")).toBeVisible();
     await expect(editorPage.getByText("E2E-BANK-1")).toHaveCount(0);
+    // The next step is now Start work, the editor's own move.
+    await expect(editorPage.getByRole("link", { name: "Start work" })).toHaveAttribute(
+      "href",
+      `/editor/projects/${projectId}/brief`,
+    );
     await editorContext.close();
   });
 });
@@ -506,7 +524,7 @@ test.describe("open opportunities", () => {
     // The first listed interest is the earliest: editor A. A sees Selected, B sees Not selected.
     await pageA.reload();
     await expect(cardA.getByText("Selected", { exact: true })).toBeVisible({ timeout: 30_000 });
-    await cardA.getByRole("link", { name: "Open the project" }).click();
+    await cardA.getByRole("link", { name: "Open project" }).click();
     await expect(pageA).toHaveURL(new RegExp(`/editor/projects/${projectId}$`));
     await contextA.close();
 

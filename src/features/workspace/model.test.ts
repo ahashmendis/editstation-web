@@ -10,7 +10,6 @@ import {
   paginate,
   parseFeedbackParams,
   parseProjectListParams,
-  parseTab,
   paymentMilestone,
   pendingAction,
   queryProjectRows,
@@ -31,6 +30,12 @@ const row = (over: Partial<ProjectListRow> = {}): ProjectListRow => ({
   latestSubmission: null,
   revisionCount: 0,
   payment: null,
+  assignmentId: "a1",
+  assignmentStatus: "in_progress",
+  openRevision: null,
+  pendingSubmission: false,
+  agreed: true,
+  projectDeadline: "2026-12-01",
   ...over,
 });
 
@@ -84,6 +89,27 @@ describe("matchesFilter", () => {
     expect(matchesFilter("on_hold", "on_hold")).toBe(true);
     expect(matchesFilter("cancelled", "cancelled")).toBe(true);
   });
+  it("next-step queues match the next-step key, and nothing without one", () => {
+    expect(matchesFilter("awaiting_acceptance", "to_reply", "reply_offer")).toBe(true);
+    expect(matchesFilter("awaiting_acceptance", "to_reply", "counteroffer_pending")).toBe(false);
+    expect(matchesFilter("awaiting_acceptance", "to_reply")).toBe(false);
+    for (const key of ["send_interpretation", "confirm_brief", "reconfirm_brief", "start_work"]) {
+      expect(matchesFilter("confirmed", "to_confirm", key)).toBe(true);
+    }
+    expect(matchesFilter("confirmed", "to_confirm", "waiting_for_deposit")).toBe(false);
+    expect(matchesFilter("in_progress", "to_submit", "submit_work")).toBe(true);
+    expect(matchesFilter("revision_requested", "to_submit", "submit_revision")).toBe(true);
+    expect(matchesFilter("in_review", "to_submit", "submission_in_review")).toBe(false);
+    // Change requests split by gate: mine to act on vs blocked on the studio.
+    for (const key of ["acknowledge_revision", "start_revision", "revision_check"]) {
+      expect(matchesFilter("revision_requested", "to_revise", key)).toBe(true);
+      expect(matchesFilter("revision_requested", "revision_waiting", key)).toBe(false);
+    }
+    for (const key of ["revision_blocked_pay", "revision_blocked_scope", "revision_disputed"]) {
+      expect(matchesFilter("revision_requested", "revision_waiting", key)).toBe(true);
+      expect(matchesFilter("revision_requested", "to_revise", key)).toBe(false);
+    }
+  });
 });
 
 describe("parseProjectListParams", () => {
@@ -97,6 +123,11 @@ describe("parseProjectListParams", () => {
   });
   it("maps the submitted alias onto in review", () => {
     expect(parseProjectListParams({ filter: "submitted" }).filter).toBe("in_review");
+  });
+  it("accepts the next-step queues", () => {
+    for (const filter of ["to_reply", "to_confirm", "to_submit", "to_revise", "revision_waiting"]) {
+      expect(parseProjectListParams({ filter }).filter).toBe(filter);
+    }
   });
   it("ignores unknown or malformed values", () => {
     expect(
@@ -275,15 +306,6 @@ describe("feedback", () => {
       page: 2,
     });
     expect(parseFeedbackParams({ status: "nope" }).status).toBe("all");
-  });
-});
-
-describe("parseTab", () => {
-  it("defaults to overview so old links still work", () => {
-    expect(parseTab(undefined)).toBe("overview");
-    expect(parseTab("bogus")).toBe("overview");
-    expect(parseTab("feedback")).toBe("feedback");
-    expect(parseTab(["files", "brief"])).toBe("files");
   });
 });
 

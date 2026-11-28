@@ -125,9 +125,11 @@ function InterestSection({
         {r.selected_project_id ? (
           <Link
             href={`/editor/projects/${r.selected_project_id}`}
-            className={buttonVariants({ className: "justify-self-start" })}
+            className={buttonVariants({
+              className: "min-h-11 w-full sm:min-h-9 sm:w-auto sm:justify-self-start",
+            })}
           >
-            Open the project
+            Open project
           </Link>
         ) : null}
       </div>

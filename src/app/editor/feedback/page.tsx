@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
-import { AreaShell, Loading } from "@/components/auth-shell";
-import { EmptyState } from "@/components/empty-state";
+import { Loading } from "@/components/auth-shell";
 import { SignOutButton } from "@/components/sign-out-button";
 import { StatusPill } from "@/components/status-pill";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardContent } from "@/components/ui/card";
+import { WorkspaceEmptyState } from "@/components/workspace/empty-state";
+import { PageHeader } from "@/components/workspace/page-header";
+import { RowCard } from "@/components/workspace/row-card";
 import { formatDateTime } from "@/features/applications/components/status-badge";
 import {
   REVISION_STATUS_LABEL,
@@ -26,6 +26,7 @@ import {
   TRUNCATED_NOTICE,
   type EditorWorkspace,
 } from "@/features/workspace/queries";
+import { editorProjectHref } from "@/features/workspace/sections";
 import { requireActiveEditor } from "@/lib/auth/access";
 
 export const metadata: Metadata = { title: "Feedback and revisions · EDITSTATION" };
@@ -56,11 +57,12 @@ async function FeedbackContent({
   }
 
   return (
-    <AreaShell
-      title="Feedback and revisions"
-      subtitle="Change requests from the studio across your projects."
-      actions={<SignOutButton />}
-    >
+    <main className="mx-auto grid w-full max-w-4xl min-w-0 gap-6 px-4 py-10">
+      <PageHeader
+        title="Feedback and revisions"
+        subtitle="Change requests from the studio across your projects."
+        secondaryActions={<SignOutButton />}
+      />
       {data === null ? (
         <Alert variant="destructive" role="alert">
           <AlertDescription>
@@ -70,10 +72,12 @@ async function FeedbackContent({
       ) : (
         <FeedbackList data={data} params={params} />
       )}
-    </AreaShell>
+    </main>
   );
 }
 
+// Each request is one whole-row target to the project's Feedback & revisions section, where the
+// Acknowledge / Start buttons are.
 function FeedbackList({
   data,
   params,
@@ -99,58 +103,51 @@ function FeedbackList({
         current={params.status}
       />
       {data.truncated ? <p className="text-muted-foreground text-sm">{TRUNCATED_NOTICE}</p> : null}
-      <Card>
-        <CardContent>
-          {data.revisions.length === 0 ? (
-            <EmptyState title="No change requests">
-              When the studio asks for changes to a submission, the request shows up here.
-            </EmptyState>
-          ) : page.total === 0 ? (
-            <EmptyState
-              title="Nothing in this view"
-              action={
-                <Link href={BASE} className="text-sm underline">
-                  Show all
-                </Link>
-              }
-            >
-              No change requests have this status.
-            </EmptyState>
-          ) : (
-            <ul className="grid gap-4">
-              {page.items.map((r) => {
-                const version = versionOf.get(r.submissionId);
-                return (
-                  <li key={r.id} className="grid gap-2 border-t pt-4 first:border-t-0 first:pt-0">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <Link
-                        href={`/editor/projects/${r.projectId}?tab=feedback`}
-                        className="focus-visible:ring-ring rounded-sm font-medium break-words underline focus-visible:ring-2 focus-visible:outline-none"
-                      >
-                        {data.titles.get(r.projectId) ?? "Project"}
-                      </Link>
-                      <StatusPill tone={REVISION_STATUS_TONE[r.status]}>
-                        {REVISION_STATUS_LABEL[r.status]}
-                      </StatusPill>
-                    </div>
-                    <p className="text-muted-foreground text-sm">
-                      {[
-                        REVISION_TYPE_LABEL[r.type],
-                        r.roundNumber ? `round ${r.roundNumber}` : null,
-                        version ? `on version ${version}` : null,
-                        `requested ${formatDateTime(r.createdAt)}`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                    <p className="text-sm break-words whitespace-pre-wrap">{r.reason}</p>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+      {data.revisions.length === 0 ? (
+        <WorkspaceEmptyState
+          title="No change requests"
+          action={{ href: "/editor/projects", label: "Open my projects" }}
+        >
+          When the studio asks for changes to a submission, the request shows up here.
+        </WorkspaceEmptyState>
+      ) : page.total === 0 ? (
+        <WorkspaceEmptyState
+          title="Nothing in this view"
+          action={{ href: BASE, label: "Show all" }}
+        >
+          No change requests have this status.
+        </WorkspaceEmptyState>
+      ) : (
+        <ul className="grid gap-3" aria-label="Change requests">
+          {page.items.map((r) => {
+            const version = versionOf.get(r.submissionId);
+            return (
+              <li key={r.id}>
+                <RowCard
+                  href={editorProjectHref(r.projectId, "feedback")}
+                  title={data.titles.get(r.projectId) ?? "Project"}
+                  meta={[
+                    REVISION_TYPE_LABEL[r.type],
+                    r.roundNumber ? `round ${r.roundNumber}` : null,
+                    version ? `on version ${version}` : null,
+                    `requested ${formatDateTime(r.createdAt)}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  chips={
+                    <StatusPill tone={REVISION_STATUS_TONE[r.status]}>
+                      {REVISION_STATUS_LABEL[r.status]}
+                    </StatusPill>
+                  }
+                  actionLabel="Open project"
+                >
+                  <p className="break-words whitespace-pre-wrap">{r.reason}</p>
+                </RowCard>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <Pager basePath={BASE} page={page.page} pageCount={page.pageCount} params={{ status }} />
     </>
   );

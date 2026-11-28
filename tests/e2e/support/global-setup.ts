@@ -21,6 +21,12 @@ const WARM_PATHS = [
   ...["", "/brief", "/editor", "/pay", "/submissions", "/review", "/client", "/activity"].map(
     (s) => `/admin/projects/6f3c2d1e-0b4a-4c6d-8e9f-1a2b3c4d5e6f${s}`,
   ),
+  // UX-2 editor project workspace and lists.
+  "/editor/projects",
+  "/editor/feedback",
+  ...["", "/brief", "/submissions", "/feedback", "/files", "/pay", "/activity"].map(
+    (s) => `/editor/projects/6f3c2d1e-0b4a-4c6d-8e9f-1a2b3c4d5e6f${s}`,
+  ),
   // Phase 2a review page (an unknown token renders the "not available" state).
   `/review/${"A".repeat(43)}`,
 ];

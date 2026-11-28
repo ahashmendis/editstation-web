@@ -204,7 +204,9 @@ needed). Phase 4 design: `docs/superpowers/specs/2026-11-13-phase4-projects-brie
   workspace with each part on its own route (overview, brief, editor, pay, submissions, video review,
   client updates, activity), a next-step button from real state, a 'Needs your attention' admin
   dashboard, shared components in `src/components/workspace/`. No database change. UX-2 (editor area)
-  and UX-3 (client area) are not started. Design: `docs/superpowers/specs/2026-11-27-ux-overhaul-design.md`.
+  is built (UX-2, editor area: real routes per project section, 'What to do next' dashboard, next-step
+  button, whole-row lists; local, reviewed, uncommitted pending owner approval) and UX-3 (client area) is
+  not started. Design: `docs/superpowers/specs/2026-11-27-ux-overhaul-design.md`.
   The landing page now has a 'For editors' section and a video-review point under 'For clients'.
   The Drive key (`NEXT_PUBLIC_DRIVE_API_KEY`) is still not set in Vercel.
 - Not tested: hosted Supabase (MFA plan, SMTP, backups), mobile layouts in depth. Signed-in e2e

@@ -118,6 +118,12 @@ export const isWorkingAssignment = (status: AssignmentStatus) => WORKING.include
 
 export const PROJECT_LIST_FILTERS = [
   { value: "all", label: "All" },
+  // Next-step queues (UX-2): exactly what the dashboard cards count.
+  { value: "to_reply", label: "Offers to answer" },
+  { value: "to_confirm", label: "Briefs to confirm" },
+  { value: "to_submit", label: "Work to submit" },
+  { value: "to_revise", label: "Change requests to act on" },
+  { value: "revision_waiting", label: "Change requests waiting on the studio" },
   { value: "awaiting_acceptance", label: "Awaiting acceptance" },
   { value: "active", label: "Active" },
   { value: "in_progress", label: "In progress" },
@@ -136,10 +142,37 @@ const ACTIVE: readonly WorkspaceStage[] = [
   "revision_requested",
 ];
 
-export function matchesFilter(stage: WorkspaceStage, filter: ProjectListFilter): boolean {
+type StepFilter = "to_reply" | "to_confirm" | "to_submit" | "to_revise" | "revision_waiting";
+
+/**
+ * Next-step keys behind each next-step queue (the row's `editorQueueStep`: a waiting pay offer
+ * never hides the other pending work). Change requests split by their gate: the editor's move
+ * (acknowledge, start, or check a request whose gate could not be read) versus waiting on the
+ * studio (extra pay or scope approval first, or a disputed review being classified).
+ */
+export const STEP_FILTER_KEYS: Record<StepFilter, readonly string[]> = {
+  to_reply: ["reply_offer"],
+  to_confirm: ["send_interpretation", "confirm_brief", "reconfirm_brief", "start_work"],
+  to_submit: ["submit_work", "submit_revision"],
+  to_revise: ["acknowledge_revision", "start_revision", "revision_check"],
+  revision_waiting: ["revision_blocked_pay", "revision_blocked_scope", "revision_disputed"],
+};
+
+export function matchesFilter(
+  stage: WorkspaceStage,
+  filter: ProjectListFilter,
+  /** The row's next-step key; the next-step queues match nothing without it. */
+  stepKey?: string,
+): boolean {
   switch (filter) {
     case "all":
       return true;
+    case "to_reply":
+    case "to_confirm":
+    case "to_submit":
+    case "to_revise":
+    case "revision_waiting":
+      return stepKey !== undefined && STEP_FILTER_KEYS[filter].includes(stepKey);
     case "active":
       return ACTIVE.includes(stage);
     case "completed":
@@ -203,15 +236,28 @@ export type ProjectListRow = {
   latestSubmission: { version: number; outcome: SubmissionOutcome | null } | null;
   revisionCount: number;
   payment: PaymentMilestone | null;
+  /** The driving assignment (for the next step; never shown). */
+  assignmentId: string;
+  assignmentStatus: AssignmentStatus;
+  /** The open change request of the driving assignment, if any (for the next step). */
+  openRevision: { id: string; status: RevisionStatus } | null;
+  /** A submission of the driving assignment is waiting for review. */
+  pendingSubmission: boolean;
+  /** The driving assignment has an agreed amount and currency (start gate; never shown). */
+  agreed: boolean;
+  /** The project's own deadline (the start gate reads this one, as the project page does). */
+  projectDeadline: string | null;
 };
 
-export function queryProjectRows(
-  rows: readonly ProjectListRow[],
+export function queryProjectRows<T extends ProjectListRow & { queueStep?: { key: string } }>(
+  rows: readonly T[],
   opts: { filter: ProjectListFilter; q: string; sort: ProjectSort },
-): ProjectListRow[] {
+): T[] {
   const q = opts.q.toLowerCase();
   const out = rows.filter(
-    (r) => matchesFilter(r.stage, opts.filter) && (!q || r.title.toLowerCase().includes(q)),
+    (r) =>
+      matchesFilter(r.stage, opts.filter, r.queueStep?.key) &&
+      (!q || r.title.toLowerCase().includes(q)),
   );
   // Id is the final tie-break so paging is stable.
   const byTitle = (a: ProjectListRow, b: ProjectListRow) =>
@@ -387,22 +433,7 @@ export function parseFeedbackParams(params: Record<string, unknown>): {
   };
 }
 
-// --- Project workspace tabs ---------------------------------------------------------------------
-
-export const PROJECT_TABS = [
-  { value: "overview", label: "Overview" },
-  { value: "brief", label: "Brief" },
-  { value: "submissions", label: "Submissions" },
-  { value: "feedback", label: "Feedback & revisions" },
-  { value: "files", label: "Files" },
-  { value: "activity", label: "Activity" },
-] as const;
-export type ProjectTab = (typeof PROJECT_TABS)[number]["value"];
-
-export function parseTab(value: unknown): ProjectTab {
-  const v = first(value);
-  return PROJECT_TABS.find((t) => t.value === v)?.value ?? "overview";
-}
+// Project workspace sections (UX-2: real routes) live in ./sections.ts.
 
 /** A short, human-friendly reference derived from the project id (no separate column exists). */
 export const shortRef = (id: string) => id.slice(0, 8).toUpperCase();

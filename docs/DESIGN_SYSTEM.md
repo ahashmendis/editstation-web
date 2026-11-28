@@ -137,6 +137,30 @@ outline/secondary, destructive), links only inside text.
   nothing); `role=status`, dismissible (removes the key from the URL).
 - **`SectionLoading` / `HeaderLoading`**: skeletons inside each section's `<Suspense>`.
 
+Added in UX-2 (editor area, 2026-11-28):
+
+- **`ActionCard` `owner`** (optional, default `"you"`, so admin cards are unchanged): `"studio"`
+  marks items the viewer only follows: a plain left edge, a "Waiting on the studio" chip (clock
+  icon) and an outline button instead of "Needs action" and the primary button. Sort: my waiting
+  cards, then studio cards, then empty cards.
+- **`RowCard`** (`row-card.tsx`): one list row as one whole-row link (hover and focus on the full
+  card, 44px+), with title, meta line, chips, body and a button-styled end label ("Open project",
+  "View opportunity"). Nothing interactive inside it; rows with their own forms (opportunity
+  cards) keep a separate real button.
+- Editor next step: `EditorNextStepButton`, `StepOwnerChip` ("Your move" / "Waiting on the
+  studio" / "Nothing to do") and `StageChip` in `features/workspace/components/editor-step.tsx`.
+- List pagers are outline buttons (Previous page / Next page), not text links.
+- **Next step vs work queue** (editor): the project's primary button follows `editorNextStep`, in
+  which a waiting extra pay offer comes first. Dashboard counts and My projects filters follow
+  `editorQueueStep` (the same rules with the pay offer set aside), so an offer never hides a brief
+  to confirm, work to submit or a change request on the same project; the row then shows the
+  queued work as "Then: ...". Change requests split by their gate: "to act on" (acknowledge,
+  start, or check one whose gate could not be read) versus "waiting on the studio" (extra pay or
+  scope approval first, or a review being classified). When a list could not read the start gate
+  (over its 50-project read limit, or a failed read) the step is the neutral "View the start
+  checklist", owned by the studio and in no "your move" queue. Every dashboard card's count equals
+  the rows of the list its button opens.
+
 ## 7. React Bits (optional, public site only)
 
 At most two or three selected effects on the home page hero (for example a subtle text or background

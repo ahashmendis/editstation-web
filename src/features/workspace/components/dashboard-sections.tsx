@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -17,25 +18,86 @@ import {
   REVISION_STATUS_TONE,
   REVISION_TYPE_LABEL,
 } from "@/features/submissions/constants";
+import { cn } from "@/lib/utils";
 
 import { feedbackGroupOf, isActiveStage, outstandingPayments, upcomingDeadlines } from "../model";
 import type { EditorWorkspace } from "../queries";
-import { ActionText, StagePill } from "./workspace-ui";
+import { editorProjectHref } from "../sections";
+import type { RowWithStep } from "../step-data";
+import { StageChip } from "./editor-step";
 
 const LIMIT = 5;
 
-function SectionLink({ href, children }: { href: string; children: ReactNode }) {
+/** A section's "see all" action: a real button, not a text link. */
+function SectionButton({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link
       href={href}
-      className="focus-visible:ring-ring w-fit rounded-sm text-sm underline focus-visible:ring-2 focus-visible:outline-none"
+      className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-full sm:min-h-9 sm:w-fit")}
     >
       {children}
     </Link>
   );
 }
 
-/** Links to existing editor pages only. */
+type DashRow = {
+  id: string;
+  href: string | null;
+  title: string;
+  meta?: ReactNode;
+  trailing?: ReactNode;
+};
+
+/**
+ * Short dashboard lists: each row is one whole-row target (44px, hover and focus on the full row)
+ * to the right project section; rows without a page are plain text.
+ */
+function DashRows({ rows, label }: { rows: DashRow[]; label: string }) {
+  return (
+    <ul aria-label={label} className="-mx-2 grid gap-1 text-sm">
+      {rows.map((r) => {
+        const body = (
+          <>
+            <span className="grid min-w-0 flex-1 gap-0.5">
+              <span className="font-medium break-words">{r.title}</span>
+              {r.meta ? (
+                <span className="text-muted-foreground text-xs break-words">{r.meta}</span>
+              ) : null}
+            </span>
+            {r.trailing ? (
+              <span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                {r.trailing}
+              </span>
+            ) : null}
+            {r.href ? (
+              <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0" />
+            ) : null}
+          </>
+        );
+        const row = "flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-2 py-2";
+        return (
+          <li key={r.id}>
+            {r.href ? (
+              <Link
+                href={r.href}
+                className={cn(
+                  row,
+                  "hover:bg-muted focus-visible:ring-ring hover:border-border border border-transparent transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                )}
+              >
+                {body}
+              </Link>
+            ) : (
+              <div className={row}>{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Buttons to the existing editor pages. */
 export function QuickActions() {
   const links = [
     { href: "/editor/projects", label: "My projects" },
@@ -46,7 +108,11 @@ export function QuickActions() {
   return (
     <nav aria-label="Quick actions" className="flex flex-wrap gap-2">
       {links.map((l) => (
-        <Link key={l.href} href={l.href} className={buttonVariants({ variant: "outline" })}>
+        <Link
+          key={l.href}
+          href={l.href}
+          className={cn(buttonVariants({ variant: "outline" }), "min-h-11 sm:min-h-9")}
+        >
           {l.label}
         </Link>
       ))}
@@ -68,33 +134,36 @@ export function RecentNotifications({ rows }: { rows: NotificationRow[] | null }
         ) : rows.length === 0 ? (
           <EmptyState title="No notifications yet" />
         ) : (
-          <ul className="grid gap-3">
-            {rows.map((n) => (
-              <li key={n.id} className="grid gap-0.5 text-sm">
-                <span className="flex flex-wrap items-center gap-2">
-                  {n.read_at === null ? <StatusPill tone="info">Unread</StatusPill> : null}
-                  <Link href={notificationHref(n)} className="break-words underline">
-                    {n.title}
-                  </Link>
-                </span>
-                <span className="text-muted-foreground text-xs tabular-nums">
-                  {formatDateTime(n.created_at)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <DashRows
+            label="Recent notifications"
+            rows={rows.map((n) => ({
+              id: n.id,
+              href: notificationHref(n),
+              title: n.title,
+              meta: formatDateTime(n.created_at),
+              trailing: n.read_at === null ? <StatusPill tone="info">Unread</StatusPill> : null,
+            }))}
+          />
         )}
-        <SectionLink href="/notifications">All notifications</SectionLink>
+        <SectionButton href="/notifications">All notifications</SectionButton>
       </CardContent>
     </Card>
   );
 }
 
 /** Dashboard sections built from the editor's own workspace data. `today` is YYYY-MM-DD. */
-export function WorkSummary({ workspace, today }: { workspace: EditorWorkspace; today: string }) {
-  const active = workspace.rows.filter((r) => isActiveStage(r.stage));
-  const deadlines = upcomingDeadlines(workspace.rows, today).slice(0, LIMIT);
-  const inReview = workspace.rows.filter((r) => r.stage === "in_review");
+export function WorkSummary({
+  workspace,
+  rows,
+  today,
+}: {
+  workspace: EditorWorkspace;
+  /** The workspace rows with their next steps. */
+  rows: RowWithStep[];
+  today: string;
+}) {
+  const active = rows.filter((r) => isActiveStage(r.stage));
+  const deadlines = upcomingDeadlines(rows, today).slice(0, LIMIT);
   const openRevisions = workspace.revisions.filter((r) => {
     const group = feedbackGroupOf(r.status);
     return group === "open" || group === "in_progress";
@@ -116,28 +185,22 @@ export function WorkSummary({ workspace, today }: { workspace: EditorWorkspace; 
               its full brief.
             </EmptyState>
           ) : (
-            <ul className="grid gap-3">
-              {active.slice(0, LIMIT).map((r) => (
-                <li key={r.id} className="grid gap-1 rounded-lg border p-3 text-sm">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <Link
-                      href={`/editor/projects/${r.id}`}
-                      className="min-w-0 font-medium break-words underline"
-                    >
-                      {r.title}
-                    </Link>
-                    <StagePill stage={r.stage} />
-                  </div>
-                  <ActionText action={r.action} />
-                </li>
-              ))}
-            </ul>
+            <DashRows
+              label="Active projects"
+              rows={active.slice(0, LIMIT).map((r) => ({
+                id: r.id,
+                href: editorProjectHref(r.id, r.nextStep.section),
+                title: r.title,
+                meta: `${r.nextStep.by === "you" ? "You" : "Studio"}: ${r.nextStep.label}`,
+                trailing: <StageChip stage={r.stage} />,
+              }))}
+            />
           )}
-          <SectionLink href="/editor/projects?filter=active">All active projects</SectionLink>
+          <SectionButton href="/editor/projects?filter=active">All active projects</SectionButton>
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid min-w-0 gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Upcoming deadlines</CardTitle>
@@ -147,49 +210,16 @@ export function WorkSummary({ workspace, today }: { workspace: EditorWorkspace; 
             {deadlines.length === 0 ? (
               <EmptyState title="No confirmed deadlines" />
             ) : (
-              <ul className="grid gap-2 text-sm">
-                {deadlines.map(({ row, overdue }) => (
-                  <li key={row.id} className="flex flex-wrap items-center justify-between gap-2">
-                    <Link
-                      href={`/editor/projects/${row.id}`}
-                      className="min-w-0 break-words underline"
-                    >
-                      {row.title}
-                    </Link>
-                    <span className="flex items-center gap-2 tabular-nums">
-                      {row.deadline}
-                      {overdue ? <StatusPill tone="danger">Overdue</StatusPill> : null}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Awaiting review</CardTitle>
-            <CardDescription>Submissions the studio is reviewing.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {inReview.length === 0 ? (
-              <EmptyState title="Nothing waiting for review" />
-            ) : (
-              <ul className="grid gap-2 text-sm">
-                {inReview.slice(0, LIMIT).map((r) => (
-                  <li key={r.id} className="break-words">
-                    <Link href={`/editor/projects/${r.id}?tab=submissions`} className="underline">
-                      {r.title}
-                    </Link>
-                    {r.latestSubmission ? (
-                      <span className="text-muted-foreground">
-                        {` · version ${r.latestSubmission.version}`}
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+              <DashRows
+                label="Upcoming deadlines"
+                rows={deadlines.map(({ row, overdue }) => ({
+                  id: row.id,
+                  href: editorProjectHref(row.id),
+                  title: row.title,
+                  meta: <span className="tabular-nums">Due {row.deadline}</span>,
+                  trailing: overdue ? <StatusPill tone="danger">Overdue</StatusPill> : null,
+                }))}
+              />
             )}
           </CardContent>
         </Card>
@@ -202,33 +232,26 @@ export function WorkSummary({ workspace, today }: { workspace: EditorWorkspace; 
             {openRevisions.length === 0 ? (
               <EmptyState title="No open change requests" />
             ) : (
-              <ul className="grid gap-3 text-sm">
-                {openRevisions.slice(0, LIMIT).map((r) => (
-                  <li key={r.id} className="grid gap-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <Link
-                        href={`/editor/projects/${r.projectId}?tab=feedback`}
-                        className="min-w-0 break-words underline"
-                      >
-                        {title(r.projectId)}
-                      </Link>
-                      <StatusPill tone={REVISION_STATUS_TONE[r.status]}>
-                        {REVISION_STATUS_LABEL[r.status]}
-                      </StatusPill>
-                    </span>
-                    <span className="text-muted-foreground">
-                      {REVISION_TYPE_LABEL[r.type]}
-                      {r.roundNumber ? ` · round ${r.roundNumber}` : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <DashRows
+                label="Open change requests"
+                rows={openRevisions.slice(0, LIMIT).map((r) => ({
+                  id: r.id,
+                  href: editorProjectHref(r.projectId, "feedback"),
+                  title: title(r.projectId),
+                  meta: `${REVISION_TYPE_LABEL[r.type]}${r.roundNumber ? ` · round ${r.roundNumber}` : ""}`,
+                  trailing: (
+                    <StatusPill tone={REVISION_STATUS_TONE[r.status]}>
+                      {REVISION_STATUS_LABEL[r.status]}
+                    </StatusPill>
+                  ),
+                }))}
+              />
             )}
-            <SectionLink href="/editor/feedback">All feedback and revisions</SectionLink>
+            <SectionButton href="/editor/feedback">All feedback and revisions</SectionButton>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="md:col-span-2">
           <CardHeader>
             <CardTitle>Recent submissions</CardTitle>
           </CardHeader>
@@ -236,31 +259,27 @@ export function WorkSummary({ workspace, today }: { workspace: EditorWorkspace; 
             {workspace.submissions.length === 0 ? (
               <EmptyState title="No submissions yet" />
             ) : (
-              <ul className="grid gap-3 text-sm">
-                {workspace.submissions.slice(0, LIMIT).map((s) => (
-                  <li key={s.id} className="grid gap-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <Link
-                        href={`/editor/projects/${s.projectId}?tab=submissions`}
-                        className="min-w-0 break-words underline"
-                      >
-                        {title(s.projectId)}
-                      </Link>
-                      <span>version {s.version}</span>
-                      {s.outcome ? (
-                        <StatusPill tone={OUTCOME_TONE[s.outcome]}>
-                          {OUTCOME_LABEL[s.outcome]}
-                        </StatusPill>
-                      ) : (
-                        <StatusPill tone="info">Waiting for review</StatusPill>
-                      )}
-                    </span>
-                    <span className="text-muted-foreground text-xs tabular-nums">
-                      {formatDateTime(s.submittedAt)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <DashRows
+                label="Recent submissions"
+                rows={workspace.submissions.slice(0, LIMIT).map((s) => ({
+                  id: s.id,
+                  href: editorProjectHref(s.projectId, "submissions"),
+                  title: title(s.projectId),
+                  meta: (
+                    <>
+                      Version {s.version} ·{" "}
+                      <span className="tabular-nums">{formatDateTime(s.submittedAt)}</span>
+                    </>
+                  ),
+                  trailing: s.outcome ? (
+                    <StatusPill tone={OUTCOME_TONE[s.outcome]}>
+                      {OUTCOME_LABEL[s.outcome]}
+                    </StatusPill>
+                  ) : (
+                    <StatusPill tone="info">Waiting for review</StatusPill>
+                  ),
+                }))}
+              />
             )}
           </CardContent>
         </Card>
@@ -275,25 +294,23 @@ export function WorkSummary({ workspace, today }: { workspace: EditorWorkspace; 
           {outstanding.length === 0 ? (
             <EmptyState title="Nothing outstanding" />
           ) : (
-            <ul className="grid gap-3 text-sm">
-              {outstanding.map((p) => (
-                <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="min-w-0 break-words">
-                    {p.projectTitle}
-                    <span className="text-muted-foreground">
-                      {` · ${lineLabel(p.lineKind, p.milestoneSeq)}`}
-                      {p.dueDate ? ` · due ${p.dueDate}` : ""}
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-2">
+            <DashRows
+              label="Outstanding pay"
+              rows={outstanding.map((p) => ({
+                id: p.id,
+                href: editorProjectHref(p.projectId, "pay"),
+                title: p.projectTitle,
+                meta: `${lineLabel(p.lineKind, p.milestoneSeq)}${p.dueDate ? ` · due ${p.dueDate}` : ""}`,
+                trailing: (
+                  <>
                     <Money amount={p.amount} currency={p.currency} />
                     <PaymentStatusPill status={p.status} kind={p.kind} />
-                  </span>
-                </li>
-              ))}
-            </ul>
+                  </>
+                ),
+              }))}
+            />
           )}
-          <SectionLink href="/editor/earnings">Earnings</SectionLink>
+          <SectionButton href="/editor/earnings">Earnings</SectionButton>
         </CardContent>
       </Card>
     </>

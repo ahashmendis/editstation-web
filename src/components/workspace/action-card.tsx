@@ -20,6 +20,7 @@ export function ActionCard({
   href,
   actionLabel,
   icon,
+  owner = "you",
 }: {
   count: number;
   /** How to show the count (e.g. "100+" for a capped list); defaults to the number. */
@@ -29,8 +30,15 @@ export function ActionCard({
   href: string;
   actionLabel: string;
   icon?: ReactNode;
+  /**
+   * Who moves next on these items. "you" (default) is the emphasised "Needs action" card;
+   * "studio" items are only followed by the viewer: a plain edge, a "Waiting on the studio" chip
+   * and an outline button.
+   */
+  owner?: "you" | "studio";
 }) {
   const waiting = count > 0;
+  const mine = owner === "you";
   const shown = display ?? String(count);
   const id = `action-card-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
@@ -39,7 +47,10 @@ export function ActionCard({
       className={cn(
         "flex min-w-0 flex-col gap-3 rounded-xl border p-4",
         waiting
-          ? "bg-card text-card-foreground border-l-primary border-l-4"
+          ? cn(
+              "bg-card text-card-foreground border-l-4",
+              mine ? "border-l-primary" : "border-l-border",
+            )
           : "bg-muted/30 text-muted-foreground border-dashed",
       )}
     >
@@ -60,7 +71,11 @@ export function ActionCard({
           </h3>
           {waiting ? (
             <div className="flex flex-wrap items-center gap-2">
-              <StatusChip tone="warning">Needs action</StatusChip>
+              {mine ? (
+                <StatusChip tone="warning">Needs action</StatusChip>
+              ) : (
+                <StatusChip tone="info">Waiting on the studio</StatusChip>
+              )}
               {hint ? <span className="text-muted-foreground text-xs">{hint}</span> : null}
             </div>
           ) : (
@@ -76,7 +91,7 @@ export function ActionCard({
       <Link
         href={href}
         className={cn(
-          buttonVariants({ variant: waiting ? "default" : "ghost" }),
+          buttonVariants({ variant: waiting ? (mine ? "default" : "outline") : "ghost" }),
           "mt-auto min-h-11 w-full sm:min-h-9",
           !waiting && "border-border border",
         )}

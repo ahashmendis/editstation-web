@@ -109,14 +109,17 @@ export function SearchSortForm<T extends string>({
           ))}
         </select>
       </div>
-      <button type="submit" className={buttonVariants({ variant: "outline" })}>
+      <button
+        type="submit"
+        className={cn(buttonVariants({ variant: "outline" }), "min-h-11 sm:min-h-9")}
+      >
         Apply
       </button>
     </form>
   );
 }
 
-/** Previous / next page links with the current position in words. */
+/** Previous / next page buttons with the current position in words. */
 export function Pager({
   basePath,
   page,
@@ -136,8 +139,7 @@ export function Pager({
     const query = search.toString();
     return query ? `${basePath}?${query}` : basePath;
   };
-  const link =
-    "underline focus-visible:ring-ring rounded-sm focus-visible:ring-2 focus-visible:outline-none";
+  const link = cn(buttonVariants({ variant: "outline" }), "min-h-11 sm:min-h-9");
   return (
     <nav aria-label="Pages" className="flex flex-wrap items-center gap-4 text-sm">
       {page > 1 ? (

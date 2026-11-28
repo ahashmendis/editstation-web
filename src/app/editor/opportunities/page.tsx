@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { AreaShell, Loading } from "@/components/auth-shell";
+import { Loading } from "@/components/auth-shell";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { PageHeader } from "@/components/workspace/page-header";
 import { CONFIDENTIALITY_NOTICE } from "@/features/opportunities/constants";
 import { EditorOpportunityList } from "@/features/opportunities/components/editor-list";
 import { listMyOpportunities, type EditorOpportunity } from "@/features/opportunities/queries";
@@ -29,11 +30,12 @@ async function OpportunitiesContent() {
   }
 
   return (
-    <AreaShell
-      title="Open opportunities"
-      subtitle="Projects Lenscape has opened to active editors. Register interest; Lenscape chooses one editor and sends them the usual offer."
-      actions={<SignOutButton />}
-    >
+    <main className="mx-auto grid w-full max-w-4xl min-w-0 gap-6 px-4 py-10">
+      <PageHeader
+        title="Open opportunities"
+        subtitle="Projects Lenscape has opened to active editors. Register interest; Lenscape chooses one editor and sends them the usual offer."
+        secondaryActions={<SignOutButton />}
+      />
       <p className="text-sm font-medium" role="note">
         {CONFIDENTIALITY_NOTICE}
       </p>
@@ -46,6 +48,6 @@ async function OpportunitiesContent() {
       ) : (
         <EditorOpportunityList rows={rows} />
       )}
-    </AreaShell>
+    </main>
   );
 }

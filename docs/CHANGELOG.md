@@ -3,6 +3,46 @@
 Detailed implementation and verification history, newest first. Read only when you need the
 specifics of an earlier phase; `CURRENT_STATUS.md` is the session starting point.
 
+## 2026-11-28: UX overhaul phase UX-2 (editor area)
+
+- **Uncommitted, pending owner review; local only.** Spec:
+  `docs/superpowers/specs/2026-11-27-ux-overhaul-design.md` (UX-2 only). No database, migration,
+  server action, authorisation, pay, approval or revision-rule change; panels moved, not
+  rewritten.
+- Editor project workspace: `/editor/projects/[id]` is a layout (PageHeader with breadcrumbs,
+  Back to My projects, stage and "who moves next" chips, the next step button; SectionNav) and
+  seven pages: Overview (offer/assignment card with RespondForms and negotiation history, summary
+  and deliverables), Brief (EditorConfirmationPanel, full brief), Submissions and Feedback
+  (EditorSubmissionsPanel, unchanged; Feedback also shows revision-linked extra pay offers so the
+  gate notice's "offer above" stays true), Files (assets with confirm/report forms, references,
+  moved from Brief), Pay (EditorTermsSummary and EditorAdjustmentOffers moved from Overview, plus
+  the editor's own payment rows for the project from `editor_list_payments`), Activity. Old
+  `?tab=` links redirect (`legacyTabRedirect`). Reads shared through `features/workspace/project-data.ts`
+  (React `cache`, per request only). The Phase 1 `ProjectTabs`/`parseTab` are removed.
+- `editorNextStep()` (`features/workspace/next-step.ts`, pure, unit-tested for every state and the
+  gate edge cases) with `step-facts.ts` (gate mapping, list rows) and `step-data.ts` (lists: gate
+  per ongoing assignment, revision gates, open pay offers; each read fails on its own to a neutral
+  "check" step).
+- `/editor` dashboard: "What to do next" ActionCards (`dashboard-cards.ts`, pure, tested) from the
+  existing workspace query, adjustments and notifications; existing sections kept with whole-row
+  targets and button actions ("Awaiting review" folded into the "Submissions in review" card).
+- `/editor/projects` rows are `RowCard`s with stage, who moves next, next step; new filters
+  `to_reply`, `to_confirm`, `to_submit`. `/editor/feedback` rows are whole-row targets to the
+  project's Feedback section. Opportunities: "Open project" button; list pages use `PageHeader`.
+- Review follow-ups: lists read the editor's own agreed pay (`assignments.agreed_*`, already read
+  on the project page) and the project deadline so list rows and the project header always show
+  the same step; a gate not read (over `GATE_LIMIT` = 50, or a failed read) is a neutral step
+  owned by the studio; `editorQueueStep` keeps a waiting pay offer from hiding other work in the
+  counts and filters; change requests split into "to act on" and "waiting on the studio" (filters
+  `to_revise`, `revision_waiting`).
+- Notifications: `assignment_confirmed` opens `/brief`, `revision_requested` opens `/feedback`.
+- Tests: unit (next step, sections, step facts, dashboard cards, filters, notification links);
+  new `tests/e2e/editor-workspace.spec.ts` (own project reaches every section by URL and tab,
+  `aria-current`, one h1, next-step href, `?tab=` redirects, 375px no sideways scroll for every
+  section, dashboard, list and feedback; editor B gets not found, an applicant goes to `/apply`,
+  signed out goes to sign-in); signed-in and smoke specs moved to the new routes. Screenshots:
+  `docs/ux-screenshots/editor-*.png`.
+
 ## 2026-11-27: UX overhaul phase UX-1 (admin workspace)
 
 - **Uncommitted, pending owner review; local only.** Spec:
