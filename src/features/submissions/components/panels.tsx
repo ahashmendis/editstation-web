@@ -21,6 +21,7 @@ import {
   CompleteProjectForm,
   ReviewSubmissionForm,
   SubmitWorkForm,
+  type SendableComment,
 } from "./forms";
 
 function SubmissionItem({ s }: { s: SubmissionRow }) {
@@ -220,11 +221,17 @@ export function AdminReviewPanel({
   projectStatus,
   revisionAllowance,
   data,
+  sendableComments = {},
+  sendableError = false,
 }: {
   projectId: string;
   projectStatus: string;
   revisionAllowance: number;
   data: SubmissionData;
+  /** Approved, not yet sent review comments per submission id (Phase 3a). */
+  sendableComments?: Record<string, SendableComment[]>;
+  /** The approved review comments could not be read: warn before changes are requested. */
+  sendableError?: boolean;
 }) {
   const pending = projectStatus === "in_review" ? data.submissions.find((s) => !s.outcome) : null;
   const open = data.revisions.filter((r) => OPEN_REVISION_STATUSES.includes(r.status));
@@ -272,7 +279,17 @@ export function AdminReviewPanel({
               <SubmissionItem s={pending} />
             </ul>
             <ApproveSubmissionForm projectId={projectId} submissionId={pending.id} />
-            <ReviewSubmissionForm projectId={projectId} submissionId={pending.id} />
+            {sendableError ? (
+              <p role="alert" className="text-destructive text-sm">
+                Approved video review comments could not be loaded, so none can be sent with this
+                review. Reload the page before requesting changes if the editor should get them.
+              </p>
+            ) : null}
+            <ReviewSubmissionForm
+              projectId={projectId}
+              submissionId={pending.id}
+              comments={sendableComments[pending.id] ?? []}
+            />
           </section>
         ) : null}
 

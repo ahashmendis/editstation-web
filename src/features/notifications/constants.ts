@@ -33,6 +33,9 @@ export function notificationHref(n: Pick<NotificationRow, "kind" | "entity_id">)
       return projectSectionHref(n.entity_id, "editor");
     case "submission":
       return projectSectionHref(n.entity_id, "submissions");
+    // New client review comments are moderated on the project's Video review page.
+    case "review_comment_new":
+      return projectSectionHref(n.entity_id, "review");
     case "project_auto_held":
     case "adjustment_answered":
       return projectSectionHref(n.entity_id, "pay");

@@ -714,6 +714,85 @@ reviewer_label?)` checks the session is open and before its deadline (ES409), th
   user, admin with and without MFA, and token visitors with valid, expired, revoked, wrong,
   malformed, other-session and archived-project tokens).
 
+## Review moderation and relay, Phase 3a _(2026-11-28, `20261128050021_review_3a_notification_kind` + `20261128050025_review_3a_moderation`, uncommitted, pending review)_
+
+Plan: `EDITOR_WORKSPACE_ARCHITECTURE.md` section 12. `review_comments` still has RLS on, **no
+policies and no grants**; everything goes through the functions below.
+
+- **New `review_comments` columns:** `editor_instruction` (1..2000, same character rules as `body`;
+  the editor-facing text; the first approval needs it explicitly, never a silent copy of the
+  original; accepted only with the approve action), `internal_note`
+  (1..2000, admin only), `moderated_by`/`moderated_at`, `resolved_at`/`resolved_by`,
+  `revision_request_id` (FK to `revision_requests`, `on delete restrict`; set only by the attach
+  logic, never changes once set). `status` is now `awaiting_admin` | `approved_for_editor` |
+  `rejected` | `resolved` | `reopened`. Checks: approved/resolved need an instruction; `resolved`
+  iff `resolved_at`, and only when attached; only approved/resolved/reopened comments carry a
+  `revision_request_id`; anything past `awaiting_admin` has `moderated_at`. Indexes on
+  `revision_request_id` (partial), `(status, created_at desc)`, `moderated_by`, `resolved_by`.
+- **Guard (replaces the 2a body of `private.review_comments_guard`):** inserts unchanged plus "a new
+  comment starts unmoderated" (no status other than awaiting, no instruction, note, moderation or
+  attachment). Updates: the original (`body`, `position_ms`, frame rate, `session_id`,
+  `submission_id`, `link_id`, `author_kind`, `reviewer_label`, `annotation`, `created_at`) is
+  immutable (same 2a message); status changes follow
+  `private.review_comment_transition_allowed` (awaiting -> approved | rejected; approved ->
+  rejected | resolved; rejected | resolved -> reopened; reopened -> approved | rejected);
+  `revision_request_id` is set once, only on an approved comment and only to a request of the
+  same project whose `submission_id` is the comment's own version and whose status is `requested`
+  (or `disputed`, for the round the wrapper has just created); once attached the instruction
+  never changes; `resolved_at`/`resolved_by` change only with the status. No delete or truncate
+  (2a triggers unchanged). Check-constraint failures inside the functions are raised as ES409.
+- **Attach rule (decided here):** a comment may go only with a revision request of the **same
+  project** whose `submission_id` (the reviewed version that led to the request) is the comment's
+  own `submission_id`, and only while the round has not been taken up: a standalone attach needs
+  status `requested` (acknowledged, in progress, disputed, resubmitted or approved: ES409 "This
+  round is already under way or closed ... Send these comments with a new change request"), so a
+  round never changes after the editor starts on it. The one-step wrapper attaches to the round
+  it has just created (`requested`, or `disputed` for rejected / needs discussion). A reopened and
+  re-approved comment stays in its original round; a later version's issues are new comments on
+  that version.
+- **Functions** (all `public`, anon + authenticated executable, authorise in the body,
+  `search_path ''`, ES401/403/409/422 only):
+  - `admin_moderate_review_comment(comment_id, action, editor_instruction?, internal_note?)` returns
+    the new status. Actions `approve` (from awaiting, reopened, or approved-not-yet-sent to edit
+    the instruction; the first approval needs a non-empty instruction, ES422; a reopened sent
+    comment is re-approved unchanged), `reject` (not once sent;
+    needs a note as the reason), `reopen` (from rejected or resolved; clears the resolution),
+    `resolve` (approved and sent only; never automatic), `note` (note only, no status change).
+    `internal_note`: null keeps, blank clears, text replaces. An instruction with any action
+    other than approve: ES422. Archived project: ES409.
+  - `admin_attach_review_comments(revision_request_id, comment_ids[])` returns how many were newly
+    attached; idempotent, all or nothing (1..200 ids), via `private.attach_review_comments`.
+  - `admin_review_submission_with_comments(submission_id, outcome, feedback?, revision_type?,
+reason?, comment_ids[]?)`: a **new wrapper** that calls the unchanged
+    `private.review_submission` and then the attach logic in the same transaction (comments with
+    `approved`: ES422). `admin_review_submission` itself is untouched, so callers without comments
+    behave exactly as before (pgTAP compares outcomes, rounds, payments and audit rows).
+  - `admin_list_review_queue(status?, project_id?, version?)`: comments across projects (newest
+    first, max 1000) with project title, version, time, original text, reviewer label, status,
+    instruction, note, request id and dates. Also used by the project's Video review page.
+  - `admin_count_review_queue(status = 'awaiting_admin')`: count only, for the dashboard card (no
+    comment text fetched); unknown or null status ES422.
+  - `editor_list_feedback_items(project_id)`: active editor whose own assignment on the project is
+    `confirmed` or `in_progress` and whose editor stage is `assigned` (not after a reassignment,
+    cancellation or archive), else ES403. Returns exactly
+    `id, revision_request_id, version, position_ms, editor_instruction, status, round_type,
+round_status` for comments attached to requests of **their own active** assignment with status
+    `approved_for_editor` or `resolved`.
+- **Lock order:** project -> assignment -> submission -> revision request -> comments (id order).
+- **Side effects:** attaching writes only `review_comments.revision_request_id`: no round, charge,
+  quote, adjustment, payment, allowance or project status change (pgTAP).
+- **Notification:** kind `review_comment_new` (own migration: new enum value) to active admins
+  when a client comment is added (trigger `activity_logs_notify_review_comment` on
+  `review.comment_added`, `private.notify_review_comment`; `notify_from_activity` unchanged). An
+  admin with an unread `review_comment_new` for the same project is not notified again (checked
+  under a per-project transaction advisory lock, so concurrent comments cannot both notify). Digest in
+  `private.email_is_digest` (daily admin summary).
+- Audit (`activity_logs`, entity `project`): `review.comment_moderated` (comment, session,
+  submission ids, action, from, to, names of changed fields) and `review.comments_attached`
+  (request, submission, assignment, comment ids, count). Never text, instructions or notes.
+- **Tests:** pgTAP `120_review_3a` (146 assertions) and `119_review_2a` updated for the new
+  columns.
+
 ## RLS summary
 
 See SECURITY_AND_PRIVACY.md for the full model and the per-identity access matrix.

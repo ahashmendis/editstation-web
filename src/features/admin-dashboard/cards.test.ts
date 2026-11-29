@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { attentionCards, attentionTotal, type AttentionCounts } from "./cards";
+import { attentionCards, attentionTotal, displayCount, type AttentionCounts } from "./cards";
 
 const zero: AttentionCounts = {
   newInquiries: 0,
@@ -79,9 +79,12 @@ describe("displayCount", () => {
     expect(cards.find((c) => c.key === "newInquiries")?.display).toBe("250");
     expect(cards.find((c) => c.key === "clientPaymentsOverdue")?.display).toBe("0");
   });
-  it("links review comments to the same 7-day window", () => {
-    expect(attentionCards(zero).find((c) => c.key === "reviewComments")?.href).toBe(
-      "/admin/activity?action=review.comment_added&since=7d",
-    );
+  it("opens the moderation queue from the review comments card", () => {
+    const card = attentionCards(zero).find((c) => c.key === "reviewComments");
+    expect(card?.href).toBe("/admin/reviews");
+    expect(card?.label).toBe("Review comments to moderate");
+  });
+  it("shows the exact review comments count (count-only read, no cap)", () => {
+    expect(displayCount("reviewComments", 1500)).toBe("1500");
   });
 });

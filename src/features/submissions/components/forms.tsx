@@ -98,12 +98,17 @@ function TypeOptions({ allowEmpty }: { allowEmpty: boolean }) {
   );
 }
 
+/** An approved review comment of this version that can be sent with the change request. */
+export type SendableComment = { id: string; timecode: string; instruction: string };
+
 export function ReviewSubmissionForm({
   projectId,
   submissionId,
+  comments = [],
 }: {
   projectId: string;
   submissionId: string;
+  comments?: SendableComment[];
 }) {
   return (
     <StayForm action={reviewSubmissionAction} submitLabel="Save review">
@@ -149,9 +154,71 @@ export function ReviewSubmissionForm({
             maxLength={4000}
             state={state}
           />
+          {comments.length > 0 ? (
+            <ReviewCommentChoices
+              submissionId={submissionId}
+              comments={comments}
+              kept={state.status === "error" ? state.values?.commentIds : undefined}
+              error={state.fieldErrors?.commentIds?.[0]}
+            />
+          ) : null}
         </>
       )}
     </StayForm>
+  );
+}
+
+/**
+ * Approved client review comments to send with the change request (Phase 3a). Unticked by
+ * default; the editor sees only the timecode and the approved instruction, grouped under this
+ * round. Ticked boxes are kept when the server refuses the form.
+ */
+function ReviewCommentChoices({
+  submissionId,
+  comments,
+  kept,
+  error,
+}: {
+  submissionId: string;
+  comments: SendableComment[];
+  kept: string | undefined;
+  error: string | undefined;
+}) {
+  const keptIds = new Set(kept ? kept.split(",") : []);
+  const hintId = `review-comments-${submissionId}-hint`;
+  return (
+    <fieldset className="grid gap-2" aria-describedby={hintId}>
+      <legend className="text-sm font-medium">Approved review comments to send</legend>
+      <p
+        id={hintId}
+        role={error ? "alert" : undefined}
+        className={error ? "text-destructive text-sm" : "text-muted-foreground text-sm"}
+      >
+        {error ??
+          "Only for a change request. The editor sees the timecode and your approved instruction, never the reviewer's words."}
+      </p>
+      <ul className="grid gap-2">
+        {comments.map((c) => {
+          const id = `review-comment-${submissionId}-${c.id}`;
+          return (
+            <li key={c.id} className="flex min-w-0 items-start gap-3 rounded-md border p-3">
+              <input
+                id={id}
+                type="checkbox"
+                name="commentIds"
+                value={c.id}
+                defaultChecked={keptIds.has(c.id)}
+                className="accent-primary mt-1 size-4 shrink-0"
+              />
+              <label htmlFor={id} className="grid min-w-0 gap-0.5 text-sm">
+                <span className="font-medium tabular-nums">{c.timecode}</span>
+                <span className="break-words whitespace-pre-wrap">{c.instruction}</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
   );
 }
 

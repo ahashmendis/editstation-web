@@ -1,5 +1,4 @@
 import { ATTENTION_LIST_CAP } from "@/features/projects/constants";
-import type { ActivityPeriod } from "@/lib/activity-period";
 
 // The admin dashboard "Needs your attention" queue (UX-1). Pure: counts in, cards out. Every card
 // opens a list that is already filtered to exactly what it counts.
@@ -40,9 +39,8 @@ export type AttentionCard = {
   icon: AttentionIcon;
 };
 
-/** How far back "new review comments" looks (no per-comment read state exists). */
-export const REVIEW_COMMENT_DAYS = 7;
-export const REVIEW_COMMENT_PERIOD = "7d" satisfies ActivityPeriod;
+/** The moderation queue the review comments card opens (comments awaiting moderation). */
+export const REVIEW_QUEUE_HREF = "/admin/reviews";
 
 export function attentionCards(c: AttentionCounts): AttentionCard[] {
   const cards: Omit<AttentionCard, "display">[] = [
@@ -84,10 +82,10 @@ export function attentionCards(c: AttentionCounts): AttentionCard[] {
     {
       key: "reviewComments",
       count: c.reviewComments,
-      label: "New video review comments",
-      hint: `From clients in the last ${REVIEW_COMMENT_DAYS} days`,
-      href: `/admin/activity?action=review.comment_added&since=${REVIEW_COMMENT_PERIOD}`,
-      actionLabel: "See comments",
+      label: "Review comments to moderate",
+      hint: "Client video comments waiting for approval",
+      href: REVIEW_QUEUE_HREF,
+      actionLabel: "Moderate comments",
       icon: "comments",
     },
     {

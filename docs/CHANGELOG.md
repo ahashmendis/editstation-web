@@ -3,6 +3,44 @@
 Detailed implementation and verification history, newest first. Read only when you need the
 specifics of an earlier phase; `CURRENT_STATUS.md` is the session starting point.
 
+## 2026-11-28: Editor workspace Phase 3a (moderation and relay of review comments)
+
+- **Uncommitted, pending owner review; local only.** Plan: `EDITOR_WORKSPACE_ARCHITECTURE.md`
+  section 12. Migrations `20261128050021_review_3a_notification_kind` (enum value alone) and
+  `20261128050025_review_3a_moderation` (no earlier migration edited).
+- Database: `review_comments` gains `editor_instruction`, `internal_note`, moderation and
+  resolution actor/time columns and `revision_request_id`; statuses awaiting_admin |
+  approved_for_editor | rejected | resolved | reopened; the guard is replaced (original immutable,
+  valid transitions only, attach once to a request of the comment's own version, no instruction
+  change once sent). New functions `admin_moderate_review_comment`,
+  `admin_attach_review_comments`, `admin_review_submission_with_comments` (wrapper around the
+  unchanged `private.review_submission`; `admin_review_submission` untouched),
+  `admin_list_review_queue`, `editor_list_feedback_items`. Notification kind
+  `review_comment_new` (admins, one unread per project, digest) through a separate trigger on
+  `activity_logs`; `private.email_is_digest` replaced with the new kind.
+- App: Video review page gets per-comment status, instruction, internal note and a **Moderate**
+  sheet (approve with editable instruction, reject with reason, reopen, resolve, note; results in
+  the ActionBanner through new fixed notice keys); new `/admin/reviews` queue (status and project
+  filters, whole-row cards); the dashboard card now counts comments awaiting moderation (same
+  rows as the queue through the count-only `admin_count_review_queue`) and opens the queue; the
+  Submissions review form (with an alert if the approved comments cannot be loaded)
+  offers the version's approved, unsent comments as checkboxes (the wrapper is called only when
+  one is ticked); the editor Feedback page shows **Timecoded notes** grouped by round with
+  "Open your version N". Notification link to the Video review page and digest label added.
+  Editor next step unchanged (the round drives it).
+- Review fixes (same migration, not applied anywhere but local): standalone attach only to a
+  `requested` round (the wrapper to the round it creates); first approval needs an explicit
+  instruction; instruction only with approve; editor read limited to the active assignment at the
+  `assigned` stage; advisory lock before the one-unread check; invisible characters in regex
+  classes written as `\u` escapes; guard checks resolution changes and the request's project and
+  status; constraint failures raised as ES409; count-only RPC for the dashboard; one pending
+  action at a time in the moderation sheet.
+- Tests: pgTAP `120_review_3a` (146) and `119_review_2a` updated for the new columns; Vitest
+  `review/moderation.test.ts`, dashboard and notification tests updated; e2e
+  `review-moderation.spec.ts` (reviewer comments, admin approves with an edited instruction and
+  rejects another, requests changes sending the approved one; editor A sees timecode and
+  instruction only, editor B gets "Page not found"; 375px on the queue and editor Feedback).
+
 ## 2026-11-28: UX overhaul phase UX-3 (client area)
 
 - **Uncommitted, pending owner review; local only.** Spec:

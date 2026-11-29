@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import {
   closeReviewSessionSchema,
+  moderateCommentSchema,
   createReviewLinkSchema,
   createReviewSessionSchema,
   createdLinkSchema,
@@ -162,4 +163,51 @@ export async function revokeReviewLinkAction(
   });
   if (error) return failed(error);
   return done("Link revoked. It stops working at once.", parsed.data.projectId);
+}
+
+const MODERATION_DONE: Record<string, string> = {
+  approve: "Approved. Tick it when you request changes on this version to send it to the editor.",
+  reject: "Rejected. It will never reach the editor.",
+  reopen: "Reopened. Approve or reject it again.",
+  resolve: "Marked resolved.",
+  note: "Note saved.",
+};
+
+/** One moderation action (approve, reject, reopen, resolve, note) on one review comment. */
+export async function moderateReviewCommentAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin();
+  const field = (name: string) => {
+    const v = formData.get(name);
+    return typeof v === "string" ? v.slice(0, 2100) : undefined;
+  };
+  const values: Record<string, string> = {};
+  for (const name of ["editorInstruction", "internalNote"]) {
+    const v = field(name);
+    if (v !== undefined) values[name] = v;
+  }
+  const parsed = moderateCommentSchema.safeParse({
+    projectId: field("projectId") ?? "",
+    commentId: field("commentId") ?? "",
+    action: field("action") ?? "",
+    editorInstruction: field("editorInstruction"),
+    internalNote: field("internalNote"),
+  });
+  if (!parsed.success) return validationError(parsed.error, values);
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_moderate_review_comment", {
+    p_comment_id: v.commentId,
+    p_action: v.action,
+    // Only the approve form sends an instruction (never empty there; Zod checked it).
+    ...(v.editorInstruction ? { p_editor_instruction: v.editorInstruction } : {}),
+    // A shown note field is always sent: "" clears the note.
+    ...(v.internalNote !== undefined ? { p_internal_note: v.internalNote } : {}),
+  });
+  if (error) return failed(error, values);
+  revalidatePath("/admin/reviews");
+  revalidatePath("/admin");
+  return done(MODERATION_DONE[v.action] ?? "Saved.", v.projectId);
 }

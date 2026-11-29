@@ -14,6 +14,22 @@ export const NOTICES = {
     message:
       "Inquiry converted into a draft project. Check the details and brief before opening it.",
   },
+  // Phase 3a review moderation (the sheet closes and the page shows the result).
+  "comment-approved": {
+    tone: "success",
+    message:
+      "Comment approved for the editor. It reaches them only when you send it with a change request on this version.",
+  },
+  "comment-rejected": {
+    tone: "success",
+    message: "Comment rejected. It will never reach the editor.",
+  },
+  "comment-reopened": {
+    tone: "info",
+    message: "Comment reopened. Approve or reject it again.",
+  },
+  "comment-resolved": { tone: "success", message: "Comment marked resolved." },
+  "comment-note-saved": { tone: "success", message: "Internal note saved." },
 } as const satisfies Record<string, { tone: "success" | "info"; message: string }>;
 
 export type NoticeKey = keyof typeof NOTICES;

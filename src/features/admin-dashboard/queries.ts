@@ -5,21 +5,19 @@ import { businessToday } from "@/features/billing/constants";
 import { getBusinessTimezone } from "@/features/billing/queries";
 import { countNewInquiries } from "@/features/inquiries/queries";
 import { countAttentionProjects } from "@/features/projects/queries";
+import { countAwaitingModeration } from "@/features/review/queries";
 import { createClient } from "@/lib/supabase/server";
 
-import { activityPeriodStart } from "@/lib/activity-period";
-
-import { REVIEW_COMMENT_PERIOD, type AttentionCounts } from "./cards";
+import type { AttentionCounts } from "./cards";
 
 /**
  * Counts for the "Needs your attention" queue. Only existing tables, RLS and admin functions
- * (everything returns rows only to an MFA-verified admin); no new database function.
+ * (everything returns rows only to an MFA-verified admin). Review comments count what the
+ * /admin/reviews queue shows as awaiting moderation (admin_count_review_queue, count only).
  */
 export async function getAttentionCounts(): Promise<AttentionCounts> {
   const supabase = await createClient();
   const today = businessToday(await getBusinessTimezone());
-  // Same window as the activity list the card opens (?since=7d).
-  const since = activityPeriodStart(REVIEW_COMMENT_PERIOD)!;
   const count = async (query: PromiseLike<{ count: number | null; error: unknown }>) => {
     const { count: n, error } = await query;
     if (error) throw error;
@@ -44,13 +42,8 @@ export async function getAttentionCounts(): Promise<AttentionCounts> {
     countAttentionProjects("to_verify"),
     countAttentionProjects("client_overdue"),
     countAttentionProjects("in_review"),
-    count(
-      supabase
-        .from("activity_logs")
-        .select("id", head)
-        .eq("action", "review.comment_added")
-        .gte("created_at", since),
-    ),
+    // Same source as the /admin/reviews queue the card opens (Phase 3a).
+    countAwaitingModeration(),
     count(
       supabase
         .from("payments")

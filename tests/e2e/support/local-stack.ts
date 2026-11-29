@@ -496,3 +496,54 @@ export function createSubmissionDirect(projectId: string): string {
   `);
   return id;
 }
+
+/**
+ * Phase 3a moderation e2e: takes a project from confirmAssignmentAwaitingDeposit to version 1
+ * waiting for review through the real functions (deposit invoiced, recorded and verified by the
+ * aal2 admin; work started and submitted by the editor). Returns the submission id.
+ */
+export function startWorkAndSubmit(adminId: string, editorId: string, projectId: string): string {
+  const as = (uid: string, aal: string) => `
+    select set_config('request.jwt.claims',
+      json_build_object('sub', ${lit(uid)}, 'role', 'authenticated', 'aal', ${lit(aal)})::text, true);
+    set local role authenticated;`;
+  const asg = `(select id from public.assignments where project_id = ${lit(projectId)} order by created_at desc limit 1)`;
+  return sql(`
+    begin;
+    ${as(adminId, "aal2")}
+    select public.admin_create_client_milestones(${lit(projectId)}, '{100}');
+    select public.admin_record_client_payment((select id from public.client_milestones
+      where project_id = ${lit(projectId)} and kind = 'deposit' and voided_at is null), 'E2E-DEPOSIT');
+    select public.admin_verify_client_payment((select id from public.client_milestones
+      where project_id = ${lit(projectId)} and kind = 'deposit' and voided_at is null));
+    ${as(editorId, "aal1")}
+    select public.editor_start_work(${asg});
+    select public.editor_submit_work(${asg}, 'https://drive.example/e2e-moderation-v1');
+    commit;
+  `)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => /^[0-9a-f-]{36}$/.test(line))
+    .pop()!;
+}
+
+/**
+ * Starts a client review of a submission with a direct video URL and returns a review link token
+ * (through the real admin functions as the aal2 admin). The token is returned once, as in the app.
+ */
+export function createReviewLinkDirect(adminId: string, submissionId: string): string {
+  const out = sql(`
+    begin;
+    select set_config('request.jwt.claims',
+      json_build_object('sub', ${lit(adminId)}, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    set local role authenticated;
+    select public.admin_create_review_link(public.admin_create_review_session(${lit(submissionId)},
+      'direct', 'https://e2e-review-video.invalid/moderation-v1.mp4', 'First cut', null, null, 60000)) ->> 'token';
+    commit;
+  `);
+  return out
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => /^[A-Za-z0-9_-]{43}$/.test(line))
+    .pop()!;
+}

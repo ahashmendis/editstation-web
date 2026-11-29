@@ -349,6 +349,37 @@ client per 24 hours. Messages are C2b.
    video read-only, no more comments). After the review deadline, comments are refused too.
    Expired, revoked and unknown links all show the same "not available" page.
 
+## Review moderation and relay (Phase 3a, 2026-11-28, pending review)
+
+Comment states: `awaiting_admin` -> `approved_for_editor` | `rejected`; `approved_for_editor` ->
+`resolved` (only once sent with a round) or `rejected` (only before it is sent); `rejected` |
+`resolved` -> `reopened`; `reopened` -> `approved_for_editor` | `rejected` (rejected only if it was
+never sent). Nothing changes state automatically (a new version never resolves anything).
+
+1. A new client comment notifies admins once per project until read (`review_comment_new`, daily
+   summary email). The dashboard card **Review comments to moderate** counts comments awaiting
+   moderation and opens `/admin/reviews` (filters: status, project; each row opens the project's
+   Video review page).
+2. On the project's **Video review** page the admin opens **Moderate** on a comment: **Approve for
+   editor** with an instruction the admin must confirm or edit (pre-filled with the reviewer's
+   words; it may not be empty; the original stays as
+   written), **Reject** with an internal reason, **Reopen**, **Mark resolved**, or an internal note.
+3. On **Submissions**, when reviewing the waiting version with a change request (revision
+   requested, rejected / needs discussion, or scope change), the admin ticks the approved comments
+   of **that version** to send. The round is created by the existing review logic (type,
+   allowance and pay rules unchanged) and the ticked comments are attached to it in the same step;
+   if any comment cannot be sent, nothing is saved. Comments can also be attached later to the
+   same round only while it is still `requested` (`admin_attach_review_comments`); once the editor
+   has acknowledged or started it, further points go with a new change request. Approving a
+   version never sends comments. If the approved comments cannot be loaded, the page says so.
+4. The editor is told by the existing **Revision requested** notification. On their project's
+   **Feedback** page, under the change requests, **Timecoded notes** lists the sent items per
+   round: version, timecode, the admin's instruction and status (To do / Resolved), with **Open
+   your version N** (their own submission link). No player yet (Phase 3b).
+5. When the editor has dealt with an item, the admin marks it **resolved** (or reopens it; a
+   reopened item is hidden from the editor until approved again, and stays in its original round).
+   The editor's next step still follows the round (acknowledge, start, resubmit), not the items.
+
 ## Payout details (decision E; Phase 12E, locked)
 
 1. **Locked (now):** `payout_details_enabled` is off until counsel confirms PDPA handling. Editors

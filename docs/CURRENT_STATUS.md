@@ -209,6 +209,13 @@ needed). Phase 4 design: `docs/superpowers/specs/2026-11-13-phase4-projects-brie
   uncommitted pending owner approval. Design: `docs/superpowers/specs/2026-11-27-ux-overhaul-design.md`.
   The landing page now has a 'For editors' section and a video-review point under 'For clients'.
   The Drive key (`NEXT_PUBLIC_DRIVE_API_KEY`) is still not set in Vercel.
+- Video review Phase 3a (2026-11-29, local, reviewed twice, uncommitted pending owner approval): admin
+  moderation of client comments (approve with an editable instruction, reject, reopen, resolve, notes),
+  `/admin/reviews` queue, relay to editors through the existing revision rounds (comments attach only to a
+  round still 'requested'; editors see timecode + approved instruction only), editor Feedback shows the
+  items, new admin notification kind `review_comment_new` (digest). Migrations `20261128050021` and
+  `20261128050025`, NOT on hosted: apply both first (the notification-kind migration on its own), then push
+  the code. Not built: an in-page player with click-to-seek for editors (3b), client messages, client emails.
 - Not tested: hosted Supabase (MFA plan, SMTP, backups), mobile layouts in depth. Signed-in e2e
   covers inquiry submit, applicant sign-up and gates, editor A/B project isolation and admin MFA
   into `/admin` + `/admin/activity`; the offer, confirmation, submission, review and payment screens

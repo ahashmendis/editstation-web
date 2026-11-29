@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MODERATION_ACTIONS } from "./moderation";
 import { MAX_POSITION_MS, parseTimecode } from "./timecode";
 import { VIDEO_PROVIDERS } from "./video-source";
 
@@ -159,3 +160,76 @@ export const adminLinkSchema = z.object({
   state: z.enum(["active", "expired", "revoked"]),
 });
 export type AdminReviewLink = z.infer<typeof adminLinkSchema>;
+
+// ---------------------------------------------------------------------------
+// Phase 3a: moderation
+// ---------------------------------------------------------------------------
+
+export const INSTRUCTION_MAX = 2000;
+export const NOTE_MAX = 2000;
+
+const moderationText = (label: string, max: number) =>
+  z
+    .string()
+    .transform((v) => v.replace(/\r\n/g, "\n"))
+    .pipe(
+      z
+        .string()
+        .trim()
+        .max(max, { error: `The ${label} can be at most ${max.toLocaleString("en")} characters.` })
+        .refine((v) => !BODY_FORBIDDEN.test(v), { error: `The ${label} ${HIDDEN_CHARACTERS}` }),
+    );
+
+/**
+ * One moderation action on one comment. The instruction is sent only by the approve form (which
+ * pre-fills the reviewer's words so the admin confirms or edits them): it may not be empty there,
+ * and the database refuses it with any other action. A comment already sent keeps its instruction
+ * (that form sends none). The note field is sent only by forms that show it ("" clears it).
+ */
+export const moderateCommentSchema = z
+  .object({
+    projectId: uuid,
+    commentId: uuid,
+    action: z.enum(MODERATION_ACTIONS, { error: "Choose what to do with this comment." }),
+    editorInstruction: moderationText("instruction", INSTRUCTION_MAX).optional(),
+    internalNote: moderationText("internal note", NOTE_MAX).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.action === "reject" && !v.internalNote)
+      ctx.addIssue({
+        code: "custom",
+        message: "Give the reason for rejecting (only admins see it).",
+        path: ["internalNote"],
+      });
+    if (v.action === "approve" && v.editorInstruction === "")
+      ctx.addIssue({
+        code: "custom",
+        message: "Write the instruction for the editor (confirm or edit the reviewer's words).",
+        path: ["editorInstruction"],
+      });
+    if (v.action !== "approve" && v.editorInstruction !== undefined)
+      ctx.addIssue({
+        code: "custom",
+        message: "An instruction is given only when approving.",
+        path: ["editorInstruction"],
+      });
+    if (v.action === "note" && v.internalNote === undefined)
+      ctx.addIssue({ code: "custom", message: "Write the note.", path: ["internalNote"] });
+  });
+
+/** Comment ids ticked in the submission review form (at most 200, like the database). */
+export const commentIdsSchema = z
+  .array(z.uuid({ error: "Something went wrong. Please reload the page." }))
+  .max(200, { error: "Send at most 200 comments at a time." });
+
+/** editor_list_feedback_items rows (parsed, never trusted blindly). */
+export const feedbackItemRowSchema = z.object({
+  id: z.string(),
+  revision_request_id: z.string(),
+  version: z.number().int(),
+  position_ms: z.number().int(),
+  editor_instruction: z.string(),
+  status: z.string(),
+  round_type: z.string(),
+  round_status: z.string(),
+});

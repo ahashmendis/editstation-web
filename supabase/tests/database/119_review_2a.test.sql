@@ -217,12 +217,17 @@ select columns_are('public', 'review_links', array['id', 'session_id', 'token_ha
 select columns_are('public', 'review_access_log', array['id', 'link_id', 'event', 'bucket_start', 'event_count',
   'created_at'], 'review_access_log holds coarse counters only (no IP or agent columns)');
 select columns_are('public', 'review_comments', array['id', 'session_id', 'submission_id', 'link_id', 'position_ms',
-  'fps_num', 'fps_den', 'body', 'author_kind', 'status', 'reviewer_label', 'annotation', 'created_at'],
+  'fps_num', 'fps_den', 'body', 'author_kind', 'status', 'reviewer_label', 'annotation', 'created_at',
+  -- Phase 3a moderation columns (tested in 120_review_3a).
+  'editor_instruction', 'internal_note', 'moderated_by', 'moderated_at', 'resolved_at', 'resolved_by',
+  'revision_request_id'],
   'review_comments columns (annotation reserved)');
 select is_empty($$ select table_name || '.' || column_name from information_schema.columns
   where table_schema = 'public' and table_name like 'review_%'
-    and column_name ~ '(price|amount|currency|email|phone|editor|ip|agent|note)' $$,
-  'review tables hold no pricing, money, contact, editor, IP or note columns');
+    and column_name ~ '(price|amount|currency|email|phone|editor|ip|agent|note)'
+    -- Phase 3a: the admin-written instruction and the admin-only note (never an editor identity).
+    and (table_name, column_name) not in (('review_comments', 'editor_instruction'), ('review_comments', 'internal_note')) $$,
+  'review tables hold no pricing, money, contact, editor, IP or note columns (except the 3a moderation text)');
 select ok(not has_function_privilege('anon', 'private.review_valid_link(text, boolean)', 'execute')
   and not has_function_privilege('authenticated', 'private.review_valid_link(text, boolean)', 'execute')
   and not has_function_privilege('authenticated', 'private.review_count_event(uuid, text)', 'execute'),

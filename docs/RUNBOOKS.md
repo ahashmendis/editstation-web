@@ -334,6 +334,23 @@ and created_at > now() - interval '2 days';`
   download it. When a review ends (or a link was misused), set the Drive file back to Restricted
   or move it, and upload a new review copy if needed.
 
+### Moderating comments (Phase 3a)
+
+- New comments: dashboard card **Review comments to moderate** > `/admin/reviews` > open the row.
+  On the project's Video review page, **Moderate** each comment: approve (the instruction is
+  pre-filled with the reviewer's words: confirm or rewrite it; never put client names, prices or
+  contact details in it), reject with a reason, or
+  add a note. Approved comments are **not** sent yet.
+- To send them: Submissions > review the waiting version with a change request and tick the
+  approved comments of that version. Nothing is saved if one of them cannot be sent (rejected,
+  another project or version, or already in another round); untick it and save again. A round
+  the editor has already acknowledged or started takes no more comments: send them with the next
+  change request.
+- A sent instruction cannot be edited. If it was wrong, add the correction to the round's reason
+  (classification) or send a new comment with the next round; resolve or reopen the old item.
+- Mark items **resolved** yourself when the editor has dealt with them; nothing resolves
+  automatically.
+
 ### Key rotation (abuse, leak or routine)
 
 1. Create a new key with the same restrictions (above).

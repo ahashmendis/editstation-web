@@ -192,3 +192,39 @@ Tested on the live site with a restricted Google Cloud API key (Drive API only, 
 - **Phase 2 build order:** 2a (now): review sessions and versions on top of submissions, hashed
   revocable client review links with expiry, Drive player adapter, timecoded comments and timeline
   markers, a basic admin list of comments; classification and relay to editors is Phase 3.
+
+## 12. Phase 3a: moderation and relay of review comments (approved 2026-11-28, "continue")
+
+Goal: client comments (Phase 2a, status `awaiting_admin`) become editor instructions only after an
+admin moderates them, and they reach the editor through the EXISTING revision-round workflow.
+
+- **Moderation (admin, MFA):** per comment: approve (writes the editor-facing `editor_instruction`,
+  defaulting to a copy of the original; the original client text is never edited), reject (internal
+  reason), add an internal note, reopen. States: `awaiting_admin` -> `approved_for_editor` |
+  `rejected`; later `resolved` / `reopened` (resolved only by an admin, never automatically when a new
+  version is submitted).
+- **Relay is per revision round, not per comment:** approved comments are attached to the revision
+  request that the admin creates through the existing submission-review flow (type and allowance logic
+  unchanged: editor correction, client revision, scope change, rejected-needs-discussion). Attaching a
+  comment never creates a round, a charge or a payment by itself.
+- **Editors see only:** version, timecode (from `position_ms`), the approved instruction, the round's
+  editor-facing type label, status and the round's reason. NEVER the original client text unless the
+  admin approved it unchanged (then it is simply the instruction), never the reviewer's typed name,
+  never the review link, never internal notes or rejected comments, never client data.
+- **Admin queue:** `/admin/reviews` lists comments awaiting moderation across projects with filters
+  (project, status, version); the existing dashboard card opens it; each project's Video review page
+  gets the moderation actions. A new admin notification kind for new client comments (digest).
+- **Editor side (3a):** the Feedback section of an editor project shows the attached items with
+  timecode and instruction, grouped by round, with the editor's own submission link as "Open your
+  version". An in-page player with click-to-seek for editors is Phase 3b (needs an editor-authorised
+  read of the review video source).
+- **Integrity:** every comment still belongs to its exact version; old versions and original text
+  stay immutable; all writes through `public` functions (anon + authenticated executable, authorise
+  in the body, ES errors only); audit rows with ids and field names only; pgTAP matrix including
+  editor A vs editor B isolation and the editor never reading unapproved or original text.
+
+**Accepted behaviours (3a review, 2026-11-29):** after a reassignment the new editor sees only rounds
+on their own assignment (an open round created under the previous editor, with its instructions, is not
+visible to them; the admin creates a new round if needed). The attach guard trigger also accepts a
+'disputed' round of the comment's own version; only the wrapper, which always attaches to the round it has
+just created in the same transaction, can reach that path today.

@@ -24,6 +24,7 @@ describe("notificationHref", () => {
     ["adjustment_answered", `/admin/projects/${id}/pay`],
     ["payout_details_changed", `/admin/earnings?editor=${id}`],
     ["interest_registered", `/admin/projects/${id}/editor`],
+    ["review_comment_new", `/admin/projects/${id}/review`],
     ["opportunity_selected", `/editor/projects/${id}`],
     ["opportunity_not_selected", "/editor/opportunities"],
   ])("%s links to %s", (kind, href) => {

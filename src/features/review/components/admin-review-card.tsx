@@ -1,14 +1,17 @@
 import { StatusPill, type StatusTone } from "@/components/status-pill";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusChip } from "@/components/workspace/status-chip";
 import { AdminActionForm } from "@/features/applications/components/admin-action-form";
 import { formatDateTime } from "@/features/applications/components/status-badge";
 
 import { closeReviewSessionAction, revokeReviewLinkAction } from "../admin-actions";
+import { COMMENT_STATUS_LABEL, COMMENT_STATUS_TONE } from "../moderation";
 import type { AdminReviewData } from "../queries";
 import type { AdminReviewLink } from "../schemas";
 import { formatFrames, formatTimecode } from "../timecode";
 import { PROVIDER_LABEL, type VideoProvider } from "../video-source";
 import { CreateReviewLinkForm, CreateReviewSessionForm } from "./admin-forms";
+import { ModerationSheet } from "./moderation-sheet";
 
 const LINK_STATE: Record<AdminReviewLink["state"], { label: string; tone: StatusTone }> = {
   active: { label: "Active", tone: "success" },
@@ -19,7 +22,9 @@ const LINK_STATE: Record<AdminReviewLink["state"], { label: string; tone: Status
 /**
  * Admin project page: client video reviews per version (Phase 2a). Start a review of a submitted
  * version, share links (URL shown once), revoke links, close the review, and read the original
- * timecoded comments. Classification and relaying feedback to the editor come in Phase 3.
+ * timecoded comments. Phase 3a: each comment is moderated here (approve with an editor-facing
+ * instruction, reject, reopen, resolve, internal note); approved comments reach the editor only
+ * when the admin sends them with a change request on the Submissions page.
  */
 export function AdminVideoReviewCard({
   projectId,
@@ -43,8 +48,8 @@ export function AdminVideoReviewCard({
         <CardTitle>Video review</CardTitle>
         <CardDescription>
           A reviewer opens a private link with no account, watches a version and leaves timecoded
-          comments. Comments stay with the version they were made on and are not sent to the editor
-          automatically.
+          comments. Comments stay with the version they were made on. Moderate each one; approved
+          comments reach the editor only when you tick them while requesting changes on Submissions.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">
@@ -180,9 +185,46 @@ export function AdminVideoReviewCard({
                                 <span className="text-muted-foreground min-w-0 break-words">
                                   {c.reviewerLabel ?? "Reviewer"} · {formatDateTime(c.createdAt)}
                                 </span>
-                                <StatusPill tone="warning">Awaiting review</StatusPill>
+                                <StatusChip tone={COMMENT_STATUS_TONE[c.status]}>
+                                  {COMMENT_STATUS_LABEL[c.status]}
+                                </StatusChip>
+                                {c.revisionRequestId ? (
+                                  <StatusChip tone="info">Sent to editor</StatusChip>
+                                ) : null}
                               </div>
                               <p className="text-sm break-words whitespace-pre-wrap">{c.body}</p>
+                              {c.editorInstruction &&
+                              (c.status === "approved_for_editor" ||
+                                c.status === "resolved" ||
+                                c.editorInstruction !== c.body) ? (
+                                <p className="text-sm break-words whitespace-pre-wrap">
+                                  <span className="font-medium">Instruction for the editor: </span>
+                                  {c.editorInstruction}
+                                </p>
+                              ) : null}
+                              {c.internalNote ? (
+                                <p className="text-muted-foreground text-sm break-words whitespace-pre-wrap">
+                                  <span className="font-medium">Internal note: </span>
+                                  {c.internalNote}
+                                </p>
+                              ) : null}
+                              {!archived ? (
+                                <div className="pt-1">
+                                  <ModerationSheet
+                                    projectId={projectId}
+                                    comment={{
+                                      id: c.id,
+                                      version: c.version,
+                                      positionMs: c.positionMs,
+                                      body: c.body,
+                                      status: c.status,
+                                      editorInstruction: c.editorInstruction,
+                                      internalNote: c.internalNote,
+                                      attached: c.revisionRequestId !== null,
+                                    }}
+                                  />
+                                </div>
+                              ) : null}
                             </li>
                           );
                         })}

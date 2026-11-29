@@ -501,6 +501,7 @@ Audited. The first admin must then enrol TOTP before any admin data becomes visi
   carry control, zero-width or bidi-override characters (spoofed or hidden text in the admin view);
   a closed review stays closed; a link's expiry cannot be extended. Comments start
   `awaiting_admin` and reach no editor in 2a (classification per revision round is Phase 3).
+- **Phase 3a moderation (2026-11-28, uncommitted, pending review).** See the next section.
 - **Residual risk (Drive provider, accepted in the 2026-11-21 feasibility result).** The player
   plays the Drive file through the official Drive API with a **public** browser key
   (`NEXT_PUBLIC_DRIVE_API_KEY`), so the reviewer's browser sees the Drive file id and the key, and
@@ -516,6 +517,39 @@ Audited. The first admin must then enrol TOTP before any admin data becomes visi
 - **The `direct` provider is for trusted hosts and tests only.** The reviewer's browser fetches
   the video straight from that host, which therefore learns the reviewer's IP address and the
   site origin (Referer). Use it only with hosts the studio controls or trusts.
+
+## Review moderation controls (Phase 3a, 2026-11-28, uncommitted, pending review)
+
+- **Nothing reaches an editor without an MFA admin.** Every client comment starts
+  `awaiting_admin`; only `admin_moderate_review_comment` (MFA) approves, rejects, reopens or
+  resolves it, and only an approved comment that the admin **attaches to a revision request**
+  becomes visible to the editor of that request's assignment. Rejected, unmoderated, reopened and
+  unattached comments are never returned to an editor.
+- **What an editor receives** (`editor_list_feedback_items`, column list asserted in pgTAP): item
+  id, request id, version number, time, the admin-written `editor_instruction`, status
+  (approved/resolved), round type and round status. Never the original `body`, `reviewer_label`,
+  `internal_note`, link or session ids, client data, or another editor's items. The table itself
+  keeps no grants, so this function is the only editor path; it requires an active editor whose
+  own assignment is confirmed or in progress on a project at the `assigned` stage (ES403 otherwise,
+  including editor B, a suspended or replaced editor, a cancelled project, applicants, client users
+  and admins).
+- **The original is evidence.** The client's text, time, version, session, link and name stay
+  immutable (guard trigger); the admin writes or explicitly confirms a separate instruction (the
+  database never copies the client's words silently). Once a comment is sent with a round its
+  instruction can no longer change, and it never moves to another round or version. A round the
+  editor has acknowledged or started never gains new items (attach needs status `requested`).
+  No delete or truncate.
+- **Classification stays per round.** Attaching never creates a round, a charge, a quote, an
+  adjustment, a payment, an allowance or status change (pgTAP); feedback never changes pay or
+  allowance, and editor corrections stay uncharged (the round's existing type and rules decide).
+- **Internal notes** (e.g. rejection reasons) are admin only: never in `review_get`, the editor
+  read, notifications or audit rows. The admin is told in the UI never to put client names,
+  prices or contact details in an instruction.
+- **Review-link visitor:** unchanged. `review_get` still returns the 2a comment keys only (no
+  status, instruction or note; pgTAP).
+- **Notifications:** `review_comment_new` goes to active admins only, holds the project title and
+  version number (never comment text or the reviewer's name), and is a digest email kind.
+- **Audit:** moderation and attach rows carry ids, action names and changed field names only.
 
 ## Access matrix (target; each cell becomes pgTAP tests)
 

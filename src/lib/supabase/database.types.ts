@@ -3042,12 +3042,19 @@ export type Database = {
           author_kind: string;
           body: string;
           created_at: string;
+          editor_instruction: string | null;
           fps_den: number | null;
           fps_num: number | null;
           id: string;
+          internal_note: string | null;
           link_id: string | null;
+          moderated_at: string | null;
+          moderated_by: string | null;
           position_ms: number;
+          resolved_at: string | null;
+          resolved_by: string | null;
           reviewer_label: string | null;
+          revision_request_id: string | null;
           session_id: string;
           status: string;
           submission_id: string;
@@ -3058,12 +3065,19 @@ export type Database = {
           author_kind?: string;
           body: string;
           created_at?: string;
+          editor_instruction?: string | null;
           fps_den?: number | null;
           fps_num?: number | null;
           id?: string;
+          internal_note?: string | null;
           link_id?: string | null;
+          moderated_at?: string | null;
+          moderated_by?: string | null;
           position_ms: number;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
           reviewer_label?: string | null;
+          revision_request_id?: string | null;
           session_id: string;
           status?: string;
           submission_id: string;
@@ -3073,12 +3087,19 @@ export type Database = {
           author_kind?: string;
           body?: string;
           created_at?: string;
+          editor_instruction?: string | null;
           fps_den?: number | null;
           fps_num?: number | null;
           id?: string;
+          internal_note?: string | null;
           link_id?: string | null;
+          moderated_at?: string | null;
+          moderated_by?: string | null;
           position_ms?: number;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
           reviewer_label?: string | null;
+          revision_request_id?: string | null;
           session_id?: string;
           status?: string;
           submission_id?: string;
@@ -3089,6 +3110,27 @@ export type Database = {
             columns: ["link_id"];
             isOneToOne: false;
             referencedRelation: "review_links";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "review_comments_moderated_by_fkey";
+            columns: ["moderated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "review_comments_resolved_by_fkey";
+            columns: ["resolved_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "review_comments_revision_request_id_fkey";
+            columns: ["revision_request_id"];
+            isOneToOne: false;
+            referencedRelation: "revision_requests";
             referencedColumns: ["id"];
           },
           {
@@ -3605,6 +3647,10 @@ export type Database = {
         Args: { p_archive: boolean; p_project_id: string };
         Returns: undefined;
       };
+      admin_attach_review_comments: {
+        Args: { p_comment_ids: string[]; p_revision_request_id: string };
+        Returns: number;
+      };
       admin_attest_payout_outside_app: {
         Args: { p_editor_id: string; p_note: string };
         Returns: string;
@@ -3627,6 +3673,7 @@ export type Database = {
         Args: { p_milestone_id: string; p_reason: string };
         Returns: undefined;
       };
+      admin_count_review_queue: { Args: { p_status?: string }; Returns: number };
       admin_create_application_request: {
         Args: {
           p_application_id: string;
@@ -3731,6 +3778,29 @@ export type Database = {
           version: number;
         }[];
       };
+      admin_list_review_queue: {
+        Args: { p_project_id?: string; p_status?: string; p_version?: number };
+        Returns: {
+          body: string;
+          created_at: string;
+          editor_instruction: string;
+          fps_den: number;
+          fps_num: number;
+          id: string;
+          internal_note: string;
+          moderated_at: string;
+          position_ms: number;
+          project_id: string;
+          project_title: string;
+          resolved_at: string;
+          reviewer_label: string;
+          revision_request_id: string;
+          session_id: string;
+          status: string;
+          submission_id: string;
+          version: number;
+        }[];
+      };
       admin_list_review_sessions: {
         Args: { p_project_id: string };
         Returns: {
@@ -3767,6 +3837,15 @@ export type Database = {
         Returns: undefined;
       };
       admin_merge_clients: { Args: { p_source: string; p_target: string }; Returns: undefined };
+      admin_moderate_review_comment: {
+        Args: {
+          p_action: string;
+          p_comment_id: string;
+          p_editor_instruction?: string;
+          p_internal_note?: string;
+        };
+        Returns: string;
+      };
       admin_offer_adjustment: {
         Args: {
           p_amount: number;
@@ -3872,6 +3951,17 @@ export type Database = {
       };
       admin_review_submission: {
         Args: {
+          p_feedback?: string;
+          p_outcome: string;
+          p_reason?: string;
+          p_revision_type?: string;
+          p_submission_id: string;
+        };
+        Returns: string;
+      };
+      admin_review_submission_with_comments: {
+        Args: {
+          p_comment_ids?: string[];
           p_feedback?: string;
           p_outcome: string;
           p_reason?: string;
@@ -4064,6 +4154,19 @@ export type Database = {
           revision_request_id: string;
           status: Database["public"]["Enums"]["adjustment_status"];
           withdrawn_at: string;
+        }[];
+      };
+      editor_list_feedback_items: {
+        Args: { p_project_id: string };
+        Returns: {
+          editor_instruction: string;
+          id: string;
+          position_ms: number;
+          revision_request_id: string;
+          round_status: string;
+          round_type: string;
+          status: string;
+          version: number;
         }[];
       };
       editor_list_opportunities: {
@@ -4332,7 +4435,8 @@ export type Database = {
         | "payout_details_changed"
         | "interest_registered"
         | "opportunity_selected"
-        | "opportunity_not_selected";
+        | "opportunity_not_selected"
+        | "review_comment_new";
       opportunity_interest_status: "interested" | "withdrawn" | "selected" | "not_selected";
       opportunity_status: "open" | "closed" | "filled";
       payment_hold_label: "under_review" | "assignment_ended" | "waiting_for_client_payment";
@@ -4556,6 +4660,7 @@ export const Constants = {
         "interest_registered",
         "opportunity_selected",
         "opportunity_not_selected",
+        "review_comment_new",
       ],
       opportunity_interest_status: ["interested", "withdrawn", "selected", "not_selected"],
       opportunity_status: ["open", "closed", "filled"],

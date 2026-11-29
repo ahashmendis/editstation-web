@@ -61,6 +61,7 @@ export const DIGEST_KIND_LABELS: Record<NotificationKind, string> = {
   adjustment_answered: "Adjustment answers",
   payout_details_changed: "Payout detail changes",
   interest_registered: "Opportunity interest",
+  review_comment_new: "Video review comments",
   application_decision: "Application decisions",
   application_request: "Application requests",
   invitation: "Project invitations",
