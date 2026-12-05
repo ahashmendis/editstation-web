@@ -7,9 +7,8 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
   { key: "X-Content-Type-Options", value: "nosniff" },
-  // Must stay strict-origin-when-cross-origin, also on /review: the Drive API key used by the
-  // review player is referrer-restricted, so Google must receive the site origin (no-referrer
-  // breaks playback), and never the full /review/<token> URL.
+  // Must stay strict-origin-when-cross-origin, also on /review: Google (the review player streams
+  // from Drive) and other hosts get at most the site origin, never the full /review/<token> URL.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];

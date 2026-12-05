@@ -11,7 +11,6 @@ import {
   parseTimecode,
 } from "./timecode";
 import {
-  driveApiKeyFromEnv,
   parseDirectVideoUrl,
   parseDriveFileId,
   parseVideoInput,
@@ -169,14 +168,14 @@ describe("Drive file id parsing", () => {
 describe("playback adapters", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("builds the official Drive API URL with the public key", () => {
-    expect(playbackFor({ provider: "gdrive", fileId: ID }, "AIzaTestKey")).toEqual({
+  it("builds the official Drive API URL with a short-lived access token", () => {
+    expect(playbackFor({ provider: "gdrive", fileId: ID }, "ya29.TestToken")).toEqual({
       ok: true,
-      url: `https://www.googleapis.com/drive/v3/files/${ID}?alt=media&key=AIzaTestKey`,
+      url: `https://www.googleapis.com/drive/v3/files/${ID}?alt=media&access_token=ya29.TestToken`,
     });
   });
 
-  it("reports 'not configured' without a key", () => {
+  it("reports 'not configured' without a token", () => {
     expect(playbackFor({ provider: "gdrive", fileId: ID }, undefined)).toEqual({
       ok: false,
       reason: "not_configured",
@@ -196,16 +195,13 @@ describe("playback adapters", () => {
     });
   });
 
-  it("reads only the public Drive key from the environment, never server secrets", () => {
+  it("puts only the token it is given into the URL, never environment secrets", () => {
     vi.stubEnv("SUPABASE_SECRET_KEY", "server-secret-value");
-    vi.stubEnv("CRON_SECRET", "cron-secret-value");
-    vi.stubEnv("NEXT_PUBLIC_DRIVE_API_KEY", "");
-    expect(driveApiKeyFromEnv()).toBeUndefined();
-    vi.stubEnv("NEXT_PUBLIC_DRIVE_API_KEY", "AIzaPublicKey");
-    const playback = playbackFor({ provider: "gdrive", fileId: ID }, driveApiKeyFromEnv());
-    expect(playback.ok && playback.url).toContain("key=AIzaPublicKey");
+    vi.stubEnv("DRIVE_SERVICE_ACCOUNT_JSON", '{"private_key":"service-account-secret"}');
+    const playback = playbackFor({ provider: "gdrive", fileId: ID }, "ya29.TestToken");
+    expect(playback.ok && playback.url).toContain("access_token=ya29.TestToken");
     expect(JSON.stringify(playback)).not.toContain("server-secret-value");
-    expect(JSON.stringify(playback)).not.toContain("cron-secret-value");
+    expect(JSON.stringify(playback)).not.toContain("service-account-secret");
   });
 });
 

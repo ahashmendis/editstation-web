@@ -194,7 +194,7 @@ needed). Phase 4 design: `docs/superpowers/specs/2026-11-13-phase4-projects-brie
   The landing page has a For clients section and client sign-in links (local until pushed).
 - Video review Phase 2a (2026-11-21, local only, reviewed, uncommitted pending owner approval): secure
   hashed revocable review links, `/review/[token]` player with timecoded comments and markers, Google
-  Drive adapter (official API, `NEXT_PUBLIC_DRIVE_API_KEY`), admin 'Video review' card on each
+  Drive adapter (official API; originally a public key, since 2026-12-05 service-account tokens), admin 'Video review' card on each
   project; migration `20261121090249`. Verified locally including a real Drive video through the
   real page (playback metadata, seek, comment at the captured time). Not on hosted: apply the
   migration first, then push the code, then the owner adds the key in Vercel. Phase 3 (admin
@@ -208,7 +208,9 @@ needed). Phase 4 design: `docs/superpowers/specs/2026-11-13-phase4-projects-brie
   button, whole-row lists; local, reviewed, uncommitted pending owner approval) and UX-3 (client area, 2026-11-28: project Overview/Updates/Payments pages, dashboard cards, clientNextStep, cancelled-project payment rule) is built, reviewed and local,
   uncommitted pending owner approval. Design: `docs/superpowers/specs/2026-11-27-ux-overhaul-design.md`.
   The landing page now has a 'For editors' section and a video-review point under 'For clients'.
-  The Drive key (`NEXT_PUBLIC_DRIVE_API_KEY`) is still not set in Vercel.
+  Drive playback now uses a Google service account (`DRIVE_SERVICE_ACCOUNT_JSON`, server-only secret):
+  short-lived read-only tokens for valid review links, streamed straight from Google (2026-12-05,
+  replaces the public `NEXT_PUBLIC_DRIVE_API_KEY`; owner setup in RUNBOOKS §10).
 - Video review Phase 3a (2026-11-29, local, reviewed twice, uncommitted pending owner approval): admin
   moderation of client comments (approve with an editable instruction, reject, reopen, resolve, notes),
   `/admin/reviews` queue, relay to editors through the existing revision rounds (comments attach only to a

@@ -502,18 +502,21 @@ Audited. The first admin must then enrol TOTP before any admin data becomes visi
   a closed review stays closed; a link's expiry cannot be extended. Comments start
   `awaiting_admin` and reach no editor in 2a (classification per revision round is Phase 3).
 - **Phase 3a moderation (2026-11-28, uncommitted, pending review).** See the next section.
-- **Residual risk (Drive provider, accepted in the 2026-11-21 feasibility result).** The player
-  plays the Drive file through the official Drive API with a **public** browser key
-  (`NEXT_PUBLIC_DRIVE_API_KEY`), so the reviewer's browser sees the Drive file id and the key, and
-  the file must be shared "Anyone with the link". A reviewer can therefore copy and share the raw
-  file URL, and it keeps working after the review link expires or is revoked (until the file is
-  unshared or moved). The review link protects the comment workflow, not the file. Mitigations:
-  share a compressed review copy (never the master), restrict the key to the Drive API and the
-  site's referrers, unshare the review copy when the review ends, rotate the key if abused
-  (RUNBOOKS §10). A private-file server proxy is the later option if this matters. `Referrer-Policy`
-  stays `strict-origin-when-cross-origin`, so Google receives only the site origin (needed for the
-  key's referrer restriction), never the `/review/<token>` path; it must stay that way on
-  `/review` (`no-referrer` would break Drive playback; a full referrer would leak the token).
+- **Drive provider: short-lived service-account tokens (2026-12-05, replaces the public browser
+  key).** The video streams straight from Google to the reviewer; nothing passes through Vercel and
+  reviewers need no Google account. For a review link the database has just accepted, the server
+  signs a request with the studio's Google **service account** (`DRIVE_SERVICE_ACCOUNT_JSON`,
+  server-only secret, never `NEXT_PUBLIC_`) and gets a read-only (`drive.readonly`) access token
+  that lasts about an hour; only that token is put in the page's video URL, and the player renews
+  it through `refreshPlaybackAction` (which re-checks the link, so a revoked or expired link gets
+  no new token). **Residual risk:** a token can read everything the service account can read until
+  it expires, so the Drive folder shared with the service account must hold review copies only
+  (never masters or other client files); a reviewer who copies the token and the file id can fetch
+  that file for up to an hour after the link is revoked. Files no longer need "Anyone with the
+  link". Mitigations: review copies only (1080p or smaller), one dedicated folder, rotate or
+  delete the service account key if abused (RUNBOOKS §10). The long-term key is never sent to the
+  browser. `Referrer-Policy` stays `strict-origin-when-cross-origin` on `/review` (a full referrer
+  would leak the `/review/<token>` path to Google).
 - **The `direct` provider is for trusted hosts and tests only.** The reviewer's browser fetches
   the video straight from that host, which therefore learns the reviewer's IP address and the
   site origin (Referer). Use it only with hosts the studio controls or trusts.

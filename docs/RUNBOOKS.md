@@ -294,19 +294,27 @@ and created_at > now() - interval '2 days';`
 
 ## 10. Client video review (Phase 2a)
 
-### Google Cloud API key (owner, once)
+### Google service account (owner, once)
 
-1. Google Cloud Console > create or pick a project > APIs & Services > Library > enable **Google
-   Drive API**.
-2. APIs & Services > Credentials > Create credentials > **API key**. Edit it:
-   - **Application restrictions:** Websites (HTTP referrers): `https://www.editstation.work/*`,
-     `https://editstation.work/*` (add the Vercel URL in use until the domain is live) and, for
-     local development only, `http://localhost:3000/*`.
-   - **API restrictions:** Restrict key > **Google Drive API** only.
-3. Set it as `NEXT_PUBLIC_DRIVE_API_KEY` in Vercel (Production; Preview only if needed) and in your
-   own `.env.local`; redeploy (it is read at build time). It is **public by design**: it reaches
-   every reviewer's browser. Never commit it, never use a key with other APIs or no restrictions.
-   Without it, Drive reviews show "The video is not set up on this site yet".
+The site mints a short-lived, read-only Drive token for each valid review link, so the video
+streams straight from Google and reviewers need no Google account.
+
+1. Google Cloud Console > pick the project that has the **Google Drive API** enabled (APIs &
+   Services > Library).
+2. IAM & Admin > Service Accounts > Create service account (name e.g. `review-player`, no roles
+   needed). Open it > Keys > Add key > Create new key > **JSON**. A file downloads.
+3. In Google Drive create one folder, e.g. "Review copies" (review copies only: never masters or
+   other client files). Share it with the service account's e-mail address
+   (`…@….iam.gserviceaccount.com`) as **Viewer**, and untick "Notify people".
+4. In Vercel > Settings > Environment Variables add **`DRIVE_SERVICE_ACCOUNT_JSON`** = the whole
+   contents of the JSON file, type **Secret/Sensitive** (Production; Preview only if needed), then
+   redeploy. It is server-only: never give it a `NEXT_PUBLIC_` name, never commit it or paste it in
+   chat, and delete the downloaded file afterwards.
+5. Delete the old public key `NEXT_PUBLIC_DRIVE_API_KEY` in Vercel and its API key in Google Cloud
+   (Credentials); it is no longer used.
+
+Without `DRIVE_SERVICE_ACCOUNT_JSON`, Drive reviews show "The video is not set up on this site
+yet". For local development put it in your own `.env.local` (never committed).
 
 ### Preparing a review copy
 
@@ -314,8 +322,9 @@ and created_at > now() - interval '2 days';`
   optimised (moov atom at the start; e.g. `ffmpeg -i master.mov -c:v libx264 -crf 22 -preset slow
 -vf scale=-2:1080 -c:a aac -b:a 160k -movflags +faststart review.mp4`). 4K masters stall (2026-11-21
   feasibility test).
-- Upload to Drive, Share > General access > **Anyone with the link** (Viewer). Copy the file link
-  (`drive.google.com/file/d/…/view`). Folder links are refused.
+- Upload to Drive **into the "Review copies" folder shared with the service account** (no
+  "Anyone with the link" needed). Copy the file link (`drive.google.com/file/d/…/view`). Folder
+  links are refused.
 - On the admin project page > Video review > Start a review: choose the version, paste the link,
   optionally a label, instructions, deadline, length and frame rate. Then **Create review link**,
   copy the URL (shown once) and send it to the reviewer. One link per reviewer keeps their comments
@@ -330,9 +339,9 @@ and created_at > now() - interval '2 days';`
   access.
 - **Close the review:** Close review > Confirm. Links still open the video read-only; no more
   comments. A closed review cannot be reopened; start a new review of the same version instead.
-- Revoking does **not** protect the Drive file: anyone who copied the raw Drive URL can still
-  download it. When a review ends (or a link was misused), set the Drive file back to Restricted
-  or move it, and upload a new review copy if needed.
+- Revoking stops new access at once (the player cannot renew), but a reviewer who copied the
+  video address can keep using it until its token expires (up to about an hour). When a review ends
+  (or a link was misused), move the file out of the shared "Review copies" folder.
 
 ### Moderating comments (Phase 3a)
 
@@ -353,9 +362,9 @@ and created_at > now() - interval '2 days';`
 
 ### Key rotation (abuse, leak or routine)
 
-1. Create a new key with the same restrictions (above).
-2. Update `NEXT_PUBLIC_DRIVE_API_KEY` in Vercel and redeploy; check a review page plays.
-3. Delete the old key in Google Cloud (Credentials). Players opened before the redeploy stop
-   working until reloaded.
+1. In Google Cloud > Service Accounts > the account > Keys, create a new JSON key.
+2. Update `DRIVE_SERVICE_ACCOUNT_JSON` in Vercel and redeploy; check a review page plays.
+3. Delete the old key there. Tokens already issued keep working until they expire (about an hour);
+   to cut access at once, remove the service account from the Drive folder's sharing.
 4. Watch Google Cloud > APIs & Services > Drive API > Metrics for unusual traffic; quota limits
    can be lowered there.

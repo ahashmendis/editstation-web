@@ -4,10 +4,10 @@
  * same code validates on the server (admin actions) and builds the URL for the player.
  *
  * Stored as review_sessions.video_provider + video_ref:
- *   - "gdrive": a Google Drive FILE id. Played through the official Drive API with a public,
- *     referrer- and API-restricted browser key (NEXT_PUBLIC_DRIVE_API_KEY). The file must be shared
- *     as "Anyone with the link"; the id and key are visible to the reviewer (residual risk,
- *     docs/SECURITY_AND_PRIVACY.md).
+ *   - "gdrive": a Google Drive FILE id. Played straight from the Drive API with a short-lived,
+ *     read-only token the server mints for a valid review link (drive-token.ts). The file must sit
+ *     in the Drive folder shared with the studio's service account; the file id and the token are
+ *     visible to the reviewer (residual risk, docs/SECURITY_AND_PRIVACY.md).
  *   - "direct": a plain https video file URL (tests, or a file host that serves video directly).
  * Adding a provider = a new union member, a parser and a playback adapter; no schema change
  * beyond allowing the provider name.
@@ -120,20 +120,15 @@ export function toVideoSource(provider: string, ref: string): VideoSource | null
 export type Playback = { ok: true; url: string } | { ok: false; reason: "not_configured" };
 
 /**
- * The URL the <video> element plays. Only the public Drive browser key is ever put in it; it is
- * passed in explicitly (never read from other environment variables here).
+ * The URL the <video> element plays. For Drive it carries only a short-lived, read-only access
+ * token (see drive-token.ts), passed in explicitly; no long-term key ever goes into a URL.
  */
-export function playbackFor(source: VideoSource, driveApiKey: string | undefined): Playback {
+export function playbackFor(source: VideoSource, driveAccessToken: string | undefined): Playback {
   if (source.provider === "direct") return { ok: true, url: source.url };
-  const key = driveApiKey?.trim();
-  if (!key) return { ok: false, reason: "not_configured" };
+  const token = driveAccessToken?.trim();
+  if (!token) return { ok: false, reason: "not_configured" };
   return {
     ok: true,
-    url: `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(source.fileId)}?alt=media&key=${encodeURIComponent(key)}`,
+    url: `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(source.fileId)}?alt=media&access_token=${encodeURIComponent(token)}`,
   };
-}
-
-/** The public Drive key from the environment (NEXT_PUBLIC_*, public by design), or undefined. */
-export function driveApiKeyFromEnv(): string | undefined {
-  return process.env.NEXT_PUBLIC_DRIVE_API_KEY?.trim() || undefined;
 }

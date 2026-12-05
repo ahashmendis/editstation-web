@@ -2,9 +2,9 @@ import { Suspense } from "react";
 
 import { Loading } from "@/components/auth-shell";
 import { ReviewPlayer } from "@/features/review/components/review-player";
+import { resolvePlayback } from "@/features/review/playback";
 import { getReview } from "@/features/review/queries";
 import { formatTimecode } from "@/features/review/timecode";
-import { driveApiKeyFromEnv, playbackFor, toVideoSource } from "@/features/review/video-source";
 
 // Per-request: the token is checked by the database on every load (expiry and revocation apply at
 // once); nothing here is cached or prerendered.
@@ -54,8 +54,7 @@ async function ReviewContent({ params }: { params: PageProps<"/review/[token]">[
   }
 
   const { review } = result;
-  const source = toVideoSource(review.video.provider, review.video.ref);
-  const playback = source ? playbackFor(source, driveApiKeyFromEnv()) : null;
+  const playback = await resolvePlayback(review.video);
   const deadline = review.review_deadline ? new Date(review.review_deadline) : null;
 
   return (
@@ -86,9 +85,10 @@ async function ReviewContent({ params }: { params: PageProps<"/review/[token]">[
       ) : null}
 
       <ReviewPlayer
-        key={playback?.ok ? playback.url : "no-video"}
+        key={`${review.video.provider}:${review.video.ref}`}
         token={token}
-        playbackUrl={playback?.ok ? playback.url : null}
+        playbackUrl={playback.url}
+        expiresAtMs={playback.expiresAtMs}
         durationMs={review.duration_ms}
         fps={review.fps}
         comments={review.comments}

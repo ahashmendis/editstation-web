@@ -19,7 +19,7 @@ import { FormMessage } from "@/features/authentication/components/form-parts";
 import { initialFormState } from "@/features/authentication/schemas";
 import { cn } from "@/lib/utils";
 
-import { addReviewCommentAction } from "../actions";
+import { addReviewCommentAction, refreshPlaybackAction } from "../actions";
 import { clusterMarkers } from "../markers";
 import { COMMENT_MAX, LABEL_MAX, type ReviewComment } from "../schemas";
 import {
@@ -55,20 +55,27 @@ function mediaErrorMessage(code: number | undefined): string {
 export function ReviewPlayer({
   token,
   playbackUrl,
+  expiresAtMs,
   durationMs: knownDurationMs,
   fps,
   comments,
   acceptingComments,
 }: {
   token: string;
-  /** Null when the video is not configured (e.g. no Drive key on this server). */
+  /** Null when the video is not configured (e.g. no Drive service account on this server). */
   playbackUrl: string | null;
+  /** When the access inside playbackUrl ends (Drive), or null when it does not expire. */
+  expiresAtMs: number | null;
   durationMs: number | null;
   fps: FrameRate | null;
   comments: ReviewComment[];
   acceptingComments: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  // The address in use. The page passes the first one; before its access ends the player fetches
+  // a fresh one and carries on from the same moment, so a long review never stops mid-video.
+  const [source, setSource] = useState({ url: playbackUrl, expiresAtMs });
+  const resumeRef = useRef<{ ms: number; play: boolean } | null>(null);
   const [media, setMedia] = useState<MediaState>(playbackUrl ? "loading" : "not_configured");
   const [errorCode, setErrorCode] = useState<number | undefined>();
   const [buffering, setBuffering] = useState(false);
@@ -185,16 +192,53 @@ export function ReviewPlayer({
     }
   };
 
-  // Media listeners. The page renders the player with key={playbackUrl}, so another source
-  // mounts a fresh player (all media state reset) instead of reusing this one.
+  // Asks for a fresh address. "new": swapped in, and the viewer's place is kept; "same": the server
+  // still had the same one (only the expiry is updated); "failed": none could be fetched.
+  const urlRef = useRef(playbackUrl);
+  const renewSource = useCallback(async (): Promise<"new" | "same" | "failed"> => {
+    const next = await refreshPlaybackAction(token).catch(() => null);
+    if (!next?.url) return "failed";
+    if (next.url === urlRef.current) {
+      setSource((current) => ({ ...current, expiresAtMs: next.expiresAtMs }));
+      return "same";
+    }
+    const video = videoRef.current;
+    if (video)
+      resumeRef.current = { ms: Math.round(video.currentTime * 1000), play: !video.paused };
+    urlRef.current = next.url;
+    setSource({ url: next.url, expiresAtMs: next.expiresAtMs });
+    return "new";
+  }, [token]);
+
+  // Renew a few minutes before the access ends (never sooner than every 30 seconds). A failed
+  // renewal is tried again, up to 5 times in a row (a withdrawn link never succeeds).
+  const [renewTry, setRenewTry] = useState(0);
+  useEffect(() => {
+    if (source.expiresAtMs === null || renewTry >= 5) return;
+    const wait = Math.max(30_000, source.expiresAtMs - Date.now() - 3 * 60_000);
+    const timer = window.setTimeout(async () => {
+      const result = await renewSource();
+      setRenewTry((tries) => (result === "failed" ? tries + 1 : 0));
+    }, wait);
+    return () => window.clearTimeout(timer);
+  }, [source.expiresAtMs, renewTry, renewSource]);
+
+  // Media listeners. The page renders the player with a key for the video itself, so another
+  // video mounts a fresh player (all media state reset) instead of reusing this one.
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !playbackUrl) return;
+    if (!video || !source.url) return;
     const onLoaded = () => {
       setMedia("ready");
       setVideoDurationMs(
         Number.isFinite(video.duration) ? Math.round(video.duration * 1000) : null,
       );
+      const resume = resumeRef.current;
+      if (resume) {
+        resumeRef.current = null;
+        video.currentTime = resume.ms / 1000;
+        if (resume.play) void video.play().catch(() => {});
+      }
     };
     const onTime = () => setCurrentMs(Math.round(video.currentTime * 1000));
     const onError = () => {
@@ -235,14 +279,16 @@ export function ReviewPlayer({
       video.removeEventListener("ended", onPause);
       video.removeEventListener("canplay", onCanPlay);
     };
-  }, [playbackUrl]);
+  }, [source.url]);
 
-  const retry = () => {
+  // "Try again" first asks for a fresh address (an expired one is the usual cause on a long page).
+  const retry = async () => {
     const video = videoRef.current;
     if (!video) return;
     setMedia("loading");
     setErrorCode(undefined);
-    video.load();
+    // A new address reloads the video by itself; the same one (or none) needs an explicit reload.
+    if ((await renewSource()) !== "new") video.load();
   };
 
   const frames = formatFrames(currentMs, fps);
@@ -257,10 +303,10 @@ export function ReviewPlayer({
           aria-label="Video. Space plays or pauses, the arrow keys move 5 seconds."
           className="focus-visible:ring-ring relative aspect-video w-full overflow-hidden rounded-xl border bg-black focus-visible:ring-2 focus-visible:outline-none"
         >
-          {playbackUrl ? (
+          {source.url ? (
             <video
               ref={videoRef}
-              src={playbackUrl}
+              src={source.url}
               preload="metadata"
               playsInline
               onClick={togglePlay}

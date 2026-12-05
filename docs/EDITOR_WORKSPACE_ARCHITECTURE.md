@@ -187,8 +187,10 @@ Tested on the live site with a restricted Google Cloud API key (Drive API only, 
   and public key are visible in the browser, so a reviewer could share the raw file URL. The review
   link protects the comment workflow, not the Drive file itself. A private-file proxy route is the
   later option if that matters.
-- **Key handling:** `NEXT_PUBLIC_DRIVE_API_KEY` is public by design (restricted by referrer and API).
-  Never committed; set in Vercel (Production) and local env by the owner.
+- **Key handling (updated 2026-12-05):** the public `NEXT_PUBLIC_DRIVE_API_KEY` was replaced by a
+  Google service account. `DRIVE_SERVICE_ACCOUNT_JSON` is a server-only secret (Vercel, never
+  committed); the server mints short-lived read-only tokens for valid review links and the browser
+  streams from Google with them (RUNBOOKS section 10, SECURITY_AND_PRIVACY).
 - **Phase 2 build order:** 2a (now): review sessions and versions on top of submissions, hashed
   revocable client review links with expiry, Drive player adapter, timecoded comments and timeline
   markers, a basic admin list of comments; classification and relay to editors is Phase 3.

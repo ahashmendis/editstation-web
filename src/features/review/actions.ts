@@ -6,7 +6,19 @@ import { userMessageFromDbError } from "@/features/applications/db-errors";
 import { validationError, type FormState } from "@/features/authentication/schemas";
 import { createClient } from "@/lib/supabase/server";
 
+import { resolvePlayback, type ResolvedPlayback } from "./playback";
+import { getReview } from "./queries";
 import { COMMENT_MAX, LABEL_MAX, reviewCommentSchema } from "./schemas";
+
+/**
+ * A fresh playback URL for the player before its Drive access runs out. The link is checked by the
+ * database again (expired or withdrawn links get nothing), so closing a review stops new access.
+ */
+export async function refreshPlaybackAction(token: string): Promise<ResolvedPlayback | null> {
+  const result = await getReview(String(token));
+  if (result.status !== "ok") return null;
+  return resolvePlayback(result.review.video);
+}
 
 /**
  * A reviewer adds a timecoded comment through a review link (no account). The token is the only
