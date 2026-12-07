@@ -117,18 +117,27 @@ export function toVideoSource(provider: string, ref: string): VideoSource | null
   return null;
 }
 
-export type Playback = { ok: true; url: string } | { ok: false; reason: "not_configured" };
+export type Playback =
+  | {
+      ok: true;
+      url: string;
+      /** Drive only: a short-lived read-only token the player sends as an Authorization header. */
+      bearer: string | null;
+    }
+  | { ok: false; reason: "not_configured" };
 
 /**
- * The URL the <video> element plays. For Drive it carries only a short-lived, read-only access
- * token (see drive-token.ts), passed in explicitly; no long-term key ever goes into a URL.
+ * Where the player gets the video. For Drive the address is plain and the short-lived, read-only
+ * token (see drive-token.ts) comes separately: Google no longer accepts a token inside the
+ * address for downloads, so the player sends it as a header. No long-term key ever reaches here.
  */
 export function playbackFor(source: VideoSource, driveAccessToken: string | undefined): Playback {
-  if (source.provider === "direct") return { ok: true, url: source.url };
+  if (source.provider === "direct") return { ok: true, url: source.url, bearer: null };
   const token = driveAccessToken?.trim();
   if (!token) return { ok: false, reason: "not_configured" };
   return {
     ok: true,
-    url: `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(source.fileId)}?alt=media&access_token=${encodeURIComponent(token)}`,
+    url: `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(source.fileId)}?alt=media`,
+    bearer: token,
   };
 }

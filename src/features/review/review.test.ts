@@ -168,10 +168,11 @@ describe("Drive file id parsing", () => {
 describe("playback adapters", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("builds the official Drive API URL with a short-lived access token", () => {
+  it("builds the official Drive API URL with the token kept out of it", () => {
     expect(playbackFor({ provider: "gdrive", fileId: ID }, "ya29.TestToken")).toEqual({
       ok: true,
-      url: `https://www.googleapis.com/drive/v3/files/${ID}?alt=media&access_token=ya29.TestToken`,
+      url: `https://www.googleapis.com/drive/v3/files/${ID}?alt=media`,
+      bearer: "ya29.TestToken",
     });
   });
 
@@ -192,14 +193,16 @@ describe("playback adapters", () => {
     ).toEqual({
       ok: true,
       url: "https://cdn.example.com/a.mp4",
+      bearer: null,
     });
   });
 
-  it("puts only the token it is given into the URL, never environment secrets", () => {
+  it("hands over only the token it is given, never environment secrets", () => {
     vi.stubEnv("SUPABASE_SECRET_KEY", "server-secret-value");
     vi.stubEnv("DRIVE_SERVICE_ACCOUNT_JSON", '{"private_key":"service-account-secret"}');
     const playback = playbackFor({ provider: "gdrive", fileId: ID }, "ya29.TestToken");
-    expect(playback.ok && playback.url).toContain("access_token=ya29.TestToken");
+    expect(playback.ok && playback.url).not.toContain("access_token");
+    expect(playback.ok && playback.bearer).toBe("ya29.TestToken");
     expect(JSON.stringify(playback)).not.toContain("server-secret-value");
     expect(JSON.stringify(playback)).not.toContain("service-account-secret");
   });

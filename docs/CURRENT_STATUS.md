@@ -209,8 +209,12 @@ needed). Phase 4 design: `docs/superpowers/specs/2026-11-13-phase4-projects-brie
   uncommitted pending owner approval. Design: `docs/superpowers/specs/2026-11-27-ux-overhaul-design.md`.
   The landing page now has a 'For editors' section and a video-review point under 'For clients'.
   Drive playback now uses a Google service account (`DRIVE_SERVICE_ACCOUNT_JSON`, server-only secret):
-  short-lived read-only tokens for valid review links, streamed straight from Google (2026-12-05,
-  replaces the public `NEXT_PUBLIC_DRIVE_API_KEY`; owner setup in RUNBOOKS §10).
+  short-lived read-only tokens for valid review links, downloaded straight from Google (2026-12-05,
+  replaces the public `NEXT_PUBLIC_DRIVE_API_KEY`; owner setup in RUNBOOKS §10). Live test
+  (2026-12-07) showed Google refuses a token inside the address (403 "automated queries" page), so
+  the player now sends it as an `Authorization` header, downloads the whole file and plays it from
+  memory (no seeking before the download ends; suits review copies of a few hundred MB). A relay
+  (e.g. a Cloudflare Worker) would allow true streaming if copies get larger.
 - Video review Phase 3a (2026-11-29, local, reviewed twice, uncommitted pending owner approval): admin
   moderation of client comments (approve with an editable instruction, reject, reopen, resolve, notes),
   `/admin/reviews` queue, relay to editors through the existing revision rounds (comments attach only to a

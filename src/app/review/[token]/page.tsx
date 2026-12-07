@@ -88,7 +88,7 @@ async function ReviewContent({ params }: { params: PageProps<"/review/[token]">[
         key={`${review.video.provider}:${review.video.ref}`}
         token={token}
         playbackUrl={playback.url}
-        expiresAtMs={playback.expiresAtMs}
+        playbackBearer={playback.bearer}
         durationMs={review.duration_ms}
         fps={review.fps}
         comments={review.comments}

@@ -55,7 +55,7 @@ function mediaErrorMessage(code: number | undefined): string {
 export function ReviewPlayer({
   token,
   playbackUrl,
-  expiresAtMs,
+  playbackBearer,
   durationMs: knownDurationMs,
   fps,
   comments,
@@ -64,18 +64,20 @@ export function ReviewPlayer({
   token: string;
   /** Null when the video is not configured (e.g. no Drive service account on this server). */
   playbackUrl: string | null;
-  /** When the access inside playbackUrl ends (Drive), or null when it does not expire. */
-  expiresAtMs: number | null;
+  /** Drive: a short-lived token sent as an Authorization header to download the file. */
+  playbackBearer: string | null;
   durationMs: number | null;
   fps: FrameRate | null;
   comments: ReviewComment[];
   acceptingComments: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  // The address in use. The page passes the first one; before its access ends the player fetches
-  // a fresh one and carries on from the same moment, so a long review never stops mid-video.
-  const [source, setSource] = useState({ url: playbackUrl, expiresAtMs });
-  const resumeRef = useRef<{ ms: number; play: boolean } | null>(null);
+  // Where the video comes from. A Drive file is downloaded with the token in a header (Google no
+  // longer accepts a token inside the address) and played from memory; a retry fetches a new token.
+  const [source, setSource] = useState({ url: playbackUrl, bearer: playbackBearer });
+  const [attempt, setAttempt] = useState(0);
+  const [downloaded, setDownloaded] = useState<{ key: string; src: string } | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
   const [media, setMedia] = useState<MediaState>(playbackUrl ? "loading" : "not_configured");
   const [errorCode, setErrorCode] = useState<number | undefined>();
   const [buffering, setBuffering] = useState(false);
@@ -166,7 +168,9 @@ export function ReviewPlayer({
       : media === "error"
         ? mediaErrorMessage(errorCode)
         : media === "loading"
-          ? "Loading video…"
+          ? progress !== null && source.bearer
+            ? `Loading video… ${Math.round(progress * 100)}%`
+            : "Loading video…"
           : buffering
             ? "Buffering…"
             : "";
@@ -192,53 +196,67 @@ export function ReviewPlayer({
     }
   };
 
-  // Asks for a fresh address. "new": swapped in, and the viewer's place is kept; "same": the server
-  // still had the same one (only the expiry is updated); "failed": none could be fetched.
-  const urlRef = useRef(playbackUrl);
-  const renewSource = useCallback(async (): Promise<"new" | "same" | "failed"> => {
-    const next = await refreshPlaybackAction(token).catch(() => null);
-    if (!next?.url) return "failed";
-    if (next.url === urlRef.current) {
-      setSource((current) => ({ ...current, expiresAtMs: next.expiresAtMs }));
-      return "same";
-    }
-    const video = videoRef.current;
-    if (video)
-      resumeRef.current = { ms: Math.round(video.currentTime * 1000), play: !video.paused };
-    urlRef.current = next.url;
-    setSource({ url: next.url, expiresAtMs: next.expiresAtMs });
-    return "new";
-  }, [token]);
-
-  // Renew a few minutes before the access ends (never sooner than every 30 seconds). A failed
-  // renewal is tried again, up to 5 times in a row (a withdrawn link never succeeds).
-  const [renewTry, setRenewTry] = useState(0);
+  // Drive: download the file with the token in an Authorization header, then play it from memory.
+  // The token is only needed for this download, so nothing expires while the reviewer watches.
+  const downloadKey = `${source.url}|${source.bearer}|${attempt}`;
   useEffect(() => {
-    if (source.expiresAtMs === null || renewTry >= 5) return;
-    const wait = Math.max(30_000, source.expiresAtMs - Date.now() - 3 * 60_000);
-    const timer = window.setTimeout(async () => {
-      const result = await renewSource();
-      setRenewTry((tries) => (result === "failed" ? tries + 1 : 0));
-    }, wait);
-    return () => window.clearTimeout(timer);
-  }, [source.expiresAtMs, renewTry, renewSource]);
+    const { url, bearer } = source;
+    if (!url || !bearer) return;
+    const controller = new AbortController();
+    let objectUrl: string | null = null;
+    void (async () => {
+      try {
+        const response = await fetch(url, {
+          headers: { Authorization: `Bearer ${bearer}` },
+          signal: controller.signal,
+        });
+        if (!response.ok || !response.body) throw new Error("download failed");
+        const total = Number(response.headers.get("content-length")) || 0;
+        const reader = response.body.getReader();
+        const chunks: Uint8Array<ArrayBuffer>[] = [];
+        let received = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value as Uint8Array<ArrayBuffer>);
+          received += value.length;
+          if (total > 0) setProgress(received / total);
+        }
+        const type = response.headers.get("content-type") ?? "";
+        const blob = new Blob(chunks, { type: type.startsWith("video/") ? type : "video/mp4" });
+        objectUrl = URL.createObjectURL(blob);
+        setDownloaded({ key: downloadKey, src: objectUrl });
+      } catch {
+        if (controller.signal.aborted) return;
+        setErrorCode(undefined);
+        setMedia("error");
+      }
+    })();
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+    // `source` is covered by downloadKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [downloadKey]);
+
+  // What the <video> plays: the finished download (Drive), or the address itself (direct links).
+  const videoSrc = source.bearer
+    ? downloaded?.key === downloadKey
+      ? downloaded.src
+      : null
+    : source.url;
 
   // Media listeners. The page renders the player with a key for the video itself, so another
   // video mounts a fresh player (all media state reset) instead of reusing this one.
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !source.url) return;
+    if (!video || !videoSrc) return;
     const onLoaded = () => {
       setMedia("ready");
       setVideoDurationMs(
         Number.isFinite(video.duration) ? Math.round(video.duration * 1000) : null,
       );
-      const resume = resumeRef.current;
-      if (resume) {
-        resumeRef.current = null;
-        video.currentTime = resume.ms / 1000;
-        if (resume.play) void video.play().catch(() => {});
-      }
     };
     const onTime = () => setCurrentMs(Math.round(video.currentTime * 1000));
     const onError = () => {
@@ -279,16 +297,24 @@ export function ReviewPlayer({
       video.removeEventListener("ended", onPause);
       video.removeEventListener("canplay", onCanPlay);
     };
-  }, [source.url]);
+  }, [videoSrc]);
 
-  // "Try again" first asks for a fresh address (an expired one is the usual cause on a long page).
+  // "Try again": a Drive video is downloaded again with a fresh token; a direct link is reloaded.
   const retry = async () => {
-    const video = videoRef.current;
-    if (!video) return;
     setMedia("loading");
     setErrorCode(undefined);
-    // A new address reloads the video by itself; the same one (or none) needs an explicit reload.
-    if ((await renewSource()) !== "new") video.load();
+    setProgress(null);
+    if (!source.bearer) {
+      videoRef.current?.load();
+      return;
+    }
+    const next = await refreshPlaybackAction(token).catch(() => null);
+    if (!next?.url || !next.bearer) {
+      setMedia("error");
+      return;
+    }
+    setSource({ url: next.url, bearer: next.bearer });
+    setAttempt((n) => n + 1);
   };
 
   const frames = formatFrames(currentMs, fps);
@@ -303,10 +329,10 @@ export function ReviewPlayer({
           aria-label="Video. Space plays or pauses, the arrow keys move 5 seconds."
           className="focus-visible:ring-ring relative aspect-video w-full overflow-hidden rounded-xl border bg-black focus-visible:ring-2 focus-visible:outline-none"
         >
-          {source.url ? (
+          {videoSrc ? (
             <video
               ref={videoRef}
-              src={source.url}
+              src={videoSrc}
               preload="metadata"
               playsInline
               onClick={togglePlay}
