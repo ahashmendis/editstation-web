@@ -17,6 +17,7 @@ import {
   createdLinkSchema,
   revokeReviewLinkSchema,
 } from "./schemas";
+import { getDriveFileInfo } from "./drive-info";
 import { parseVideoInput } from "./video-source";
 
 type Failure = { code: string; message: string };
@@ -48,11 +49,18 @@ function done(message: string, projectId: string): FormState {
   return { status: "success", message };
 }
 
-/** Starts a review of one version. The Drive link is parsed here; only the file id is stored. */
+/** The first client link made together with a new review lasts this long (the default). */
+const FIRST_LINK_DAYS = 14;
+
+/**
+ * Starts a review of one version. The Drive link is parsed here; only the file id is stored. For
+ * Drive the file is checked first (readable, a video) and its length is read when none was typed;
+ * then the first client link is created in the same step and its address is returned once.
+ */
 export async function createReviewSessionAction(
-  _prev: FormState,
+  _prev: ReviewLinkFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<ReviewLinkFormState> {
   await requireAdmin();
   const field = (name: string, max: number) => String(formData.get(name) ?? "").slice(0, max);
   const values = {
@@ -87,20 +95,58 @@ export async function createReviewSessionAction(
     };
   }
 
+  let durationMs = parsed.data.duration;
+  if (parsed.data.provider === "gdrive") {
+    const info = await getDriveFileInfo(video.ref);
+    if (info.status === "unreadable" || info.status === "not_video") {
+      return {
+        status: "error",
+        message: "Please fix the highlighted fields.",
+        fieldErrors: {
+          videoLink: [
+            info.status === "not_video"
+              ? "That file is not a video. Paste the link to the review video."
+              : "We couldn't open this file. Check that it is a video shared with Anyone with the link.",
+          ],
+        },
+        values,
+      };
+    }
+    if (info.status === "video" && durationMs === null) durationMs = info.durationMs;
+  }
+
   const supabase = await createClient();
-  const { error } = await supabase.rpc("admin_create_review_session", {
+  const { data: sessionId, error } = await supabase.rpc("admin_create_review_session", {
     p_submission_id: parsed.data.submissionId,
     p_video_provider: parsed.data.provider,
     p_video_ref: video.ref,
     p_version_label: parsed.data.versionLabel ?? undefined,
     p_instructions: parsed.data.instructions ?? undefined,
     p_review_deadline: parsed.data.reviewDeadline ?? undefined,
-    p_duration_ms: parsed.data.duration ?? undefined,
+    p_duration_ms: durationMs ?? undefined,
     p_fps_num: parsed.data.frameRate?.num,
     p_fps_den: parsed.data.frameRate?.den,
   });
   if (error) return failed(error, values);
-  return done("Review started. Create a link to share it.", parsed.data.projectId);
+
+  // The first link, so the admin can copy it straight away. If this step fails the review still
+  // exists and a link can be made from the review page.
+  const { data: linkData, error: linkError } = await supabase.rpc("admin_create_review_link", {
+    p_session_id: sessionId,
+    p_expires_in_days: FIRST_LINK_DAYS,
+  });
+  const link = linkError ? null : createdLinkSchema.safeParse(linkData);
+  if (!link?.success) {
+    return done("Review started. Create a link to share it.", parsed.data.projectId);
+  }
+  revalidatePath(`/admin/projects/${parsed.data.projectId}`);
+  refresh();
+  return {
+    status: "success",
+    message: "Review started. Copy the link now: it is shown only once.",
+    url: `${await reviewOrigin()}/review/${link.data.token}`,
+    expiresAt: link.data.expires_at,
+  };
 }
 
 export async function closeReviewSessionAction(

@@ -63,25 +63,21 @@ export function AdminVideoReviewCard({
           <p className="text-muted-foreground text-sm">
             No version has been submitted yet. A review can start once the editor submits work.
           </p>
-        ) : canStart ? (
-          <details className="rounded-lg border p-3">
-            <summary className="cursor-pointer text-sm font-medium">Start a review</summary>
-            <div className="pt-4">
-              <CreateReviewSessionForm
-                projectId={projectId}
-                versions={versions.map((v) => ({
-                  ...v,
-                  hasOpenReview: openBySubmission.has(v.id),
-                }))}
-              />
-            </div>
-          </details>
         ) : (
-          <p className="text-muted-foreground text-sm">
-            {archived
-              ? "This project is archived; no new reviews can start."
-              : "Every version already has an open review. Close one to start another."}
-          </p>
+          <CreateReviewSessionForm
+            projectId={projectId}
+            versions={versions.map((v) => ({
+              ...v,
+              hasOpenReview: openBySubmission.has(v.id),
+            }))}
+            blockedMessage={
+              canStart
+                ? null
+                : archived
+                  ? "This project is archived; no new reviews can start."
+                  : "Every version already has an open review. Close one to start another."
+            }
+          />
         )}
 
         {data.sessions.length === 0 && !data.error ? (
