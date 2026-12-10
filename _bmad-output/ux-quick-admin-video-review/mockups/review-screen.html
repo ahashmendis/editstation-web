@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Review version 1: mockup</title>
+    <style>
+      :root {
+        --bg: #fafafc;
+        --card: #fff;
+        --bd: #e4e4ec;
+        --fg: #0b0b12;
+        --mut: #5f5f70;
+        --pri: #7a2fcc;
+        --ok: #116b3a;
+        --okbg: #e6f5ec;
+        --no: #9b1c1c;
+        --nobg: #fdecec;
+        --wait: #6b4e00;
+        --waitbg: #fff4d6;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        padding-bottom: 96px;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 24px 16px;
+        display: grid;
+        gap: 16px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 0;
+      }
+      p {
+        margin: 0;
+      }
+      .mut {
+        color: var(--mut);
+        font-size: 13px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--bd);
+        border-radius: 12px;
+        padding: 16px;
+        display: grid;
+        gap: 12px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .sp {
+        justify-content: space-between;
+      }
+      input[type="text"] {
+        flex: 1;
+        min-width: 200px;
+        padding: 10px 12px;
+        border: 1px solid var(--bd);
+        border-radius: 8px;
+        font: inherit;
+      }
+      button {
+        font: inherit;
+        min-height: 40px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 1px solid var(--bd);
+        background: #fff;
+        cursor: pointer;
+      }
+      button.pri {
+        background: var(--pri);
+        border-color: var(--pri);
+        color: #fff;
+        font-weight: 600;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #b27ef0;
+        outline-offset: 2px;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .chip {
+        font-size: 12px;
+        padding: 2px 8px;
+        border-radius: 99px;
+        font-weight: 600;
+      }
+      .waiting {
+        background: var(--waitbg);
+        color: var(--wait);
+      }
+      .approved {
+        background: var(--okbg);
+        color: var(--ok);
+      }
+      .rejected {
+        background: var(--nobg);
+        color: var(--no);
+      }
+      .comment {
+        border: 1px solid var(--bd);
+        border-radius: 10px;
+        padding: 12px;
+        display: grid;
+        gap: 8px;
+      }
+      .tc {
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+      }
+      .bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: var(--card);
+        border-top: 1px solid var(--bd);
+        padding: 12px 16px;
+      }
+      .bar .in {
+        max-width: 760px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .hide {
+        display: none;
+      }
+      .linkrow {
+        background: #f3eefb;
+        border-radius: 8px;
+        padding: 10px 12px;
+        word-break: break-all;
+        font-size: 13px;
+      }
+      .toast {
+        background: var(--okbg);
+        color: var(--ok);
+        padding: 10px 12px;
+        border-radius: 8px;
+        font-weight: 600;
+      }
+      @media (max-width: 520px) {
+        .bar .in {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .bar button {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="mut">TEST Drive review check · Submissions</p>
+        <h1>Review version 1</h1>
+        <p class="mut">
+          Submitted by Nimal P. · 2026-12-07 07:23 UTC · <a href="#">Open the editor's file</a>
+        </p>
+      </header>
+
+      <section class="card" id="setup" aria-label="Start the review">
+        <h2>Share a preview with the client</h2>
+        <label for="drive" class="mut">Preview link (Google Drive)</label>
+        <div class="row">
+          <input
+            id="drive"
+            type="text"
+            value="https://drive.google.com/file/d/1AbC.../view"
+            aria-describedby="hint"
+          />
+          <button class="pri" id="start">Start review</button>
+        </div>
+        <p id="hint" class="mut">Share it as Anyone with the link. We read the length for you.</p>
+        <details>
+          <summary class="mut" style="cursor: pointer">More options</summary>
+          <div class="row" style="padding-top: 8px">
+            <input type="text" placeholder="Label (optional)" /><input
+              type="text"
+              placeholder="Deadline (optional)"
+            /><input type="text" placeholder="Frame rate (optional)" />
+          </div>
+        </details>
+      </section>
+
+      <section class="card hide" id="review" aria-label="Review of version 1">
+        <div class="row sp">
+          <h2>
+            Client review
+            <span class="chip approved" style="background: #e8eefc; color: #1d3a8a">Open</span>
+          </h2>
+          <button id="copy">Copy link</button>
+        </div>
+        <div class="linkrow" id="url">https://www.editstation.work/review/Qx9… (shown once)</div>
+        <p class="mut">0 views · expires in 14 days</p>
+
+        <div class="row sp">
+          <h2 id="count">3 comments to moderate</h2>
+          <button id="all">Approve all (3)</button>
+        </div>
+        <div id="list" style="display: grid; gap: 8px"></div>
+      </section>
+
+      <div id="done" class="toast hide" role="status"></div>
+    </main>
+
+    <div class="bar hide" id="bar">
+      <div class="in">
+        <span id="tally" class="mut">0 approved, 0 rejected, 3 waiting</span>
+        <span class="row"
+          ><button id="req" disabled>Request changes (0 comments attached)</button
+          ><button class="pri" id="appr">Approve version</button></span
+        >
+      </div>
+    </div>
+
+    <script>
+      const data = [
+        { t: "0:05", who: "Client", b: "Cut this pause, it drags." },
+        { t: "0:09", who: "Client", b: "Logo is too small here." },
+        { t: "0:12", who: "Client", b: "Can we try a warmer colour grade?" },
+      ];
+      const st = data.map(() => "waiting");
+      const $ = (id) => document.getElementById(id);
+      function render() {
+        $("list").innerHTML = data
+          .map(
+            (
+              c,
+              i,
+            ) => `<div class="comment"><div class="row sp"><span><span class="tc">${c.t}</span> <span class="mut">${c.who}</span></span>
+  <span class="chip ${st[i]}">${st[i] === "waiting" ? "Waiting" : st[i] === "approved" ? "Approved for the editor" : "Rejected"}</span></div><p>${c.b}</p>
+  <div class="row">${st[i] === "waiting" ? `<button data-a="${i}">Approve</button><button data-r="${i}">Reject</button>` : `<button data-u="${i}">Undo</button>`}<button data-e="${i}">Edit instruction</button></div></div>`,
+          )
+          .join("");
+        const a = st.filter((s) => s === "approved").length,
+          r = st.filter((s) => s === "rejected").length,
+          w = st.length - a - r;
+        $("count").textContent = w
+          ? `${w} comment${w > 1 ? "s" : ""} to moderate`
+          : "All comments moderated";
+        $("all").textContent = `Approve all (${w})`;
+        $("all").disabled = !w;
+        $("tally").textContent = `${a} approved, ${r} rejected, ${w} waiting`;
+        $("req").textContent = `Request changes (${a} comment${a === 1 ? "" : "s"} attached)`;
+        $("req").disabled = !(a > 0);
+      }
+      $("start").onclick = () => {
+        $("start").textContent = "Starting review…";
+        setTimeout(() => {
+          $("setup").classList.add("hide");
+          $("review").classList.remove("hide");
+          $("bar").classList.remove("hide");
+          render();
+        }, 500);
+      };
+      $("list").onclick = (e) => {
+        const d = e.target.dataset;
+        if (d.a !== undefined) st[d.a] = "approved";
+        if (d.r !== undefined) st[d.r] = "rejected";
+        if (d.u !== undefined) st[d.u] = "waiting";
+        render();
+      };
+      $("all").onclick = () => {
+        st.forEach((s, i) => {
+          if (s === "waiting") st[i] = "approved";
+        });
+        render();
+      };
+      $("copy").onclick = () => {
+        $("copy").textContent = "Copied";
+      };
+      $("appr").onclick = () => {
+        if (
+          confirm(
+            "Approve this version? The project moves to approved and the editor's pay is sent for approval.",
+          )
+        ) {
+          $("done").textContent = "Version approved. The editor's pay is sent for approval.";
+          $("done").classList.remove("hide");
+        }
+      };
+      $("req").onclick = () => {
+        $("done").textContent =
+          "Change request sent to the editor with " +
+          st.filter((s) => s === "approved").length +
+          " comments.";
+        $("done").classList.remove("hide");
+      };
+    </script>
+  </body>
+</html>
