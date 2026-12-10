@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { projectSectionForAction, projectSectionHref } from "./sections";
+import { nextStepHref, projectSectionForAction, projectSectionHref } from "./sections";
 
 const id = "6f3c2d1e-0b4a-4c6d-8e9f-1a2b3c4d5e6f";
 
@@ -40,5 +40,19 @@ describe("projectSectionForAction", () => {
   it("unknown or missing actions open the overview", () => {
     expect(projectSectionForAction("something.else")).toBe("overview");
     expect(projectSectionForAction(null)).toBe("overview");
+  });
+});
+
+describe("nextStepHref", () => {
+  it("adds the card to jump to when the step has one", () => {
+    expect(nextStepHref(id, { section: "pay", anchor: "client-billing" })).toBe(
+      `/admin/projects/${id}/pay#client-billing`,
+    );
+    expect(nextStepHref(id, { section: "overview", anchor: "edit-details" })).toBe(
+      `/admin/projects/${id}#edit-details`,
+    );
+  });
+  it("opens the section top without one", () => {
+    expect(nextStepHref(id, { section: "submissions" })).toBe(`/admin/projects/${id}/submissions`);
   });
 });

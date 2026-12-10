@@ -49,32 +49,36 @@ async function EditorContent({ params }: { params: Promise<{ id: string }> }) {
         }}
       />
 
-      <AdminEditorAccessPanels
-        projectId={p.id}
-        locked={locked}
-        canOffer={!locked && opened && status === "open"}
-        currency={p.proposed_currency}
-        data={access}
-        afterEditors={
-          <AdminConfirmationPanel
-            projectId={p.id}
-            startable={!locked && status === "assigned"}
-            entries={working.flatMap((a) => {
-              const data = confirmationData.get(a.id);
-              return data
-                ? [
-                    {
-                      assignmentId: a.id,
-                      editorName: access.nameOf(a.editorId),
-                      assignmentStatus: a.status as "confirmed" | "in_progress",
-                      data,
-                    },
-                  ]
-                : [];
-            })}
-          />
-        }
-      />
+      <div id="editor-access" className="scroll-mt-24">
+        <AdminEditorAccessPanels
+          projectId={p.id}
+          locked={locked}
+          canOffer={!locked && opened && status === "open"}
+          currency={p.proposed_currency}
+          data={access}
+          afterEditors={
+            <div id="start-checklist" className="scroll-mt-24">
+              <AdminConfirmationPanel
+                projectId={p.id}
+                startable={!locked && status === "assigned"}
+                entries={working.flatMap((a) => {
+                  const data = confirmationData.get(a.id);
+                  return data
+                    ? [
+                        {
+                          assignmentId: a.id,
+                          editorName: access.nameOf(a.editorId),
+                          assignmentStatus: a.status as "confirmed" | "in_progress",
+                          data,
+                        },
+                      ]
+                    : [];
+                })}
+              />
+            </div>
+          }
+        />
+      </div>
     </>
   );
 }

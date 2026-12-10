@@ -25,6 +25,15 @@ export function projectSectionHref(projectId: string, section: ProjectSection = 
     : `/admin/projects/${projectId}/${section}`;
 }
 
+/** Where a next-step button goes: its section, scrolled to the card that holds the action. */
+export function nextStepHref(
+  projectId: string,
+  step: { section: ProjectSection; anchor?: string },
+) {
+  const base = projectSectionHref(projectId, step.section);
+  return step.anchor ? `${base}#${step.anchor}` : base;
+}
+
 const SECTION_BY_ACTION: [RegExp, ProjectSection][] = [
   [/^review\./, "review"],
   [

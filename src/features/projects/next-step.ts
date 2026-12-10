@@ -59,6 +59,8 @@ export type NextStep = {
   /** One sentence saying why. */
   detail: string;
   waitingOn: WaitingOn;
+  /** The card on that section the button jumps to (an element id there); omitted for the page top. */
+  anchor?: string;
 };
 
 export const WAITING_ON_LABEL: Record<WaitingOn, string> = {
@@ -68,12 +70,43 @@ export const WAITING_ON_LABEL: Record<WaitingOn, string> = {
   nobody: "Nothing pending",
 };
 
+/**
+ * Which card a step's button jumps to on its section (element ids on those pages). Keyed by the
+ * button text, which is unique per action; steps not listed open the section at its top.
+ */
+const ANCHOR_BY_LABEL: Record<string, string> = {
+  "Set the client price": "edit-details",
+  "Agree the project terms": "terms",
+  "Create client milestones": "client-billing",
+  "Issue the deposit invoice": "client-billing",
+  "Record the client deposit": "client-billing",
+  "Verify the client deposit": "client-billing",
+  "Extend the deposit or resume": "client-billing",
+  "Issue the balance invoice": "client-billing",
+  "Verify a client payment": "client-billing",
+  "Record the client balance": "client-billing",
+  "Invite an editor": "editor-access",
+  "Confirm the editor": "editor-access",
+  "Answer the counteroffer": "editor-access",
+  "View the offer": "editor-access",
+  "Review the interpretation": "start-checklist",
+  "View the brief confirmation": "start-checklist",
+  "Check the brief confirmation": "start-checklist",
+  "Start work": "start-checklist",
+  "Check the start conditions": "start-checklist",
+};
+
 const step = (
   label: string,
   section: ProjectSection,
   detail: string,
   waitingOn: WaitingOn = "admin",
-): NextStep => ({ label, section, detail, waitingOn });
+): NextStep => {
+  const anchor = ANCHOR_BY_LABEL[label];
+  return anchor
+    ? { label, section, detail, waitingOn, anchor }
+    : { label, section, detail, waitingOn };
+};
 
 const ACTIVE_WORK: readonly ProjectStatus[] = [
   "assigned",

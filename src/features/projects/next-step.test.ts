@@ -363,4 +363,19 @@ describe("nextStep", () => {
       ).toMatchObject({ section: "activity", waitingOn: "nobody" });
     });
   });
+
+  it("sends each step to the card that holds its action", () => {
+    expect(nextStep(facts({ status: "assigned", termsAgreed: true }))).toMatchObject({
+      label: "Set the client price",
+      section: "overview",
+      anchor: "edit-details",
+    });
+    expect(nextStep(facts({ status: "assigned" }))).toMatchObject({ anchor: "terms" });
+    expect(
+      nextStep(facts({ status: "assigned", termsAgreed: true, hasClientPrice: true })),
+    ).toMatchObject({ label: "Create client milestones", anchor: "client-billing" });
+    expect(nextStep(facts({ status: "open" }))).toMatchObject({ anchor: "editor-access" });
+    // Steps without a specific card open their section at the top.
+    expect(nextStep(facts({ status: "in_progress" })).anchor).toBeUndefined();
+  });
 });

@@ -66,23 +66,27 @@ async function PayContent({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
-      <TermsCard projectId={p.id} terms={terms} locked={locked} />
+      <div id="terms" className="scroll-mt-24">
+        <TermsCard projectId={p.id} terms={terms} locked={locked} />
+      </div>
 
-      <ClientBillingPanel
-        projectId={p.id}
-        milestones={billing.milestones}
-        today={billing.today}
-        timezone={billing.timezone}
-        termsAgreed={terms.some((t) => t.status === "agreed")}
-        hasClientPrice={
-          internal?.client_price !== null &&
-          internal?.client_price !== undefined &&
-          internal.client_price > 0
-        }
-        workStarted={workStarted(status, working)}
-        locked={archived}
-        cancelled={status === "cancelled"}
-      />
+      <div id="client-billing" className="scroll-mt-24">
+        <ClientBillingPanel
+          projectId={p.id}
+          milestones={billing.milestones}
+          today={billing.today}
+          timezone={billing.timezone}
+          termsAgreed={terms.some((t) => t.status === "agreed")}
+          hasClientPrice={
+            internal?.client_price !== null &&
+            internal?.client_price !== undefined &&
+            internal.client_price > 0
+          }
+          workStarted={workStarted(status, working)}
+          locked={archived}
+          cancelled={status === "cancelled"}
+        />
+      </div>
 
       <AdminExtraPayPanel
         projectId={p.id}
